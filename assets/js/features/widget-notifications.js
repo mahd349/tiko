@@ -1,9 +1,8 @@
 /**
  * TikoChi Widget Notifications
  *
- * Local notification system for the flame widget.
- * Reads app data via TikoWidget.getData() and sends a local
- * notification once per day at the user's chosen time.
+ * Local reminder system for the flame widget.
+ * Sends at most one local notification per day at the chosen time.
  */
 
 const TikoWidgetNotifications = (() => {
@@ -30,21 +29,28 @@ const TikoWidgetNotifications = (() => {
     try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch {}
   }
 
-function isSupported() {
-  const hasApi = typeof window !== 'undefined' && 'Notification' in window;
-  const secure = window.isSecureContext === true;
-  return hasApi && secure;
-}
+  function diagnose() {
+    if (typeof window === 'undefined') return { ok: false, reason: 'no-window' };
+    if (!('Notification' in window)) return { ok: false, reason: 'no-api' };
+    if (!window.isSecureContext) return { ok: false, reason: 'not-secure' };
+    return { ok: true, reason: 'ready', permission: Notification.permission };
+  }
 
-function diagnose() {
-  if (typeof window === 'undefined') return { ok: false, reason: 'no-window' };
-  if (!('Notification' in window)) return { ok: false, reason: 'no-api' };
-  if (!window.isSecureContext) return { ok: false, reason: 'not-secure' };
-  return { ok: true, reason: 'ready', permission: Notification.permission };
-}
+  function isSupported() {
+    return diagnose().ok;
+  }
+
+  async function requestPermission() {
+    const d = diagnose();
+    if (!d.ok) return d.reason;
+    if (Notification.permission === 'granted') return 'granted';
+    if (Notification.permission === 'denied') return 'denied';
+    return await Notification.requestPermission();
+  }
+
   function todayKey() {
     const d = new Date();
-    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   }
 
   function alreadySentToday() {
@@ -64,9 +70,9 @@ function diagnose() {
   }
 
   async function show(title, body) {
-    if (!isSupported() || Notification.permission !== 'granted') return;
+    const d = diagnose();
+    if (!d.ok || Notification.permission !== 'granted') return;
 
-    // Try service worker first (works better on mobile)
     try {
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
@@ -82,7 +88,6 @@ function diagnose() {
       }
     } catch {}
 
-    // Fallback to direct Notification constructor
     try {
       new Notification(title, { body, icon: '/assets/icons/icon-192.png' });
     } catch {}
@@ -91,40 +96,32 @@ function diagnose() {
   function compose(data) {
     if (!data) return null;
     if (data.remaining === 0) {
-      return {
-        title: 'تیکوچی',
-        body: 'همه کارهای امروز انجام شد. آفرین!',
-      };
+      return { title: 'تیکوچی', body: 'همه کارهای امروز انجام شد. آفرین!' };
     }
     const streakText = data.currentStreak > 0
-      ? ` استریکت ${data.currentStreak} روزه است.`
+      ? ' استریکت ' + data.currentStreak + ' روزه است.'
       : '';
     return {
       title: 'یادآوری تیکوچی',
-      body: `هنوز ${data.remaining} کار تا پایان امروز باقی است.${streakText} همین حالا یک قدم کوچک بردار.`,
+      body: 'هنوز ' + data.remaining + ' کار تا پایان امروز باقی است.' + streakText + ' همین حالا یک قدم کوچک بردار.',
     };
   }
 
-  async function checkAndNotify(force = false) {
+  async function checkAndNotify(force) {
     const prefs = loadPrefs();
     if (!prefs.enabled) return;
     if (!force && alreadySentToday()) return;
 
     const now = new Date();
-    const parts = prefs.time.split(':');
-    const h = Number(parts[0]) || 0;
-    const m = Number(parts[1]) || 0;
-
+    const parts = String(prefs.time || '20:00').split(':');
     const target = new Date(now);
-    target.setHours(h, m, 0, 0);
+    target.setHours(Number(parts[0]) || 0, Number(parts[1]) || 0, 0, 0);
 
-    // Send only if current time is within 5 minutes after target
     const diff = now - target;
     if (!force && (diff < 0 || diff > 5 * 60000)) return;
 
     const data = getData();
-    if (!data) return;
-    if (!data.hasAnyHabits) return;
+    if (!data || !data.hasAnyHabits) return;
     if (prefs.onlyIfIncomplete && data.allDone) return;
 
     const msg = compose(data);
@@ -138,9 +135,7 @@ function diagnose() {
 
   function startScheduler() {
     stopScheduler();
-    // Check every minute while page is open
-    timerId = setInterval(() => checkAndNotify(false), 60000);
-    // Immediate check in case target time already passed
+    timerId = setInterval(function () { checkAndNotify(false); }, 60000);
     checkAndNotify(false);
   }
 
@@ -164,22 +159,20 @@ function diagnose() {
     stopScheduler();
   }
 
-  // Auto-start scheduler if already enabled
-  const initialPrefs = loadPrefs();
-  if (initialPrefs.enabled) startScheduler();
+  if (loadPrefs().enabled) startScheduler();
 
-return {
-  isSupported,
-  diagnose,
-  requestPermission,
-  loadPrefs,
-  savePrefs,
-  checkAndNotify,
-  startScheduler,
-  stopScheduler,
-  enable,
-  disable,
-};
+  return {
+    isSupported,
+    diagnose,
+    requestPermission,
+    loadPrefs,
+    savePrefs,
+    checkAndNotify,
+    startScheduler,
+    stopScheduler,
+    enable,
+    disable,
+  };
 })();
 
 window.TikoWidgetNotifications = TikoWidgetNotifications;
