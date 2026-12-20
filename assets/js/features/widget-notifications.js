@@ -30,18 +30,18 @@ const TikoWidgetNotifications = (() => {
     try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch {}
   }
 
-  function isSupported() {
-    return 'Notification' in window;
-  }
+function isSupported() {
+  const hasApi = typeof window !== 'undefined' && 'Notification' in window;
+  const secure = window.isSecureContext === true;
+  return hasApi && secure;
+}
 
-  async function requestPermission() {
-    if (!isSupported()) return 'unsupported';
-    if (Notification.permission === 'granted') return 'granted';
-    if (Notification.permission === 'denied') return 'denied';
-    const result = await Notification.requestPermission();
-    return result;
-  }
-
+function diagnose() {
+  if (typeof window === 'undefined') return { ok: false, reason: 'no-window' };
+  if (!('Notification' in window)) return { ok: false, reason: 'no-api' };
+  if (!window.isSecureContext) return { ok: false, reason: 'not-secure' };
+  return { ok: true, reason: 'ready', permission: Notification.permission };
+}
   function todayKey() {
     const d = new Date();
     return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
@@ -168,17 +168,18 @@ const TikoWidgetNotifications = (() => {
   const initialPrefs = loadPrefs();
   if (initialPrefs.enabled) startScheduler();
 
-  return {
-    isSupported,
-    requestPermission,
-    loadPrefs,
-    savePrefs,
-    checkAndNotify,
-    startScheduler,
-    stopScheduler,
-    enable,
-    disable,
-  };
+return {
+  isSupported,
+  diagnose,
+  requestPermission,
+  loadPrefs,
+  savePrefs,
+  checkAndNotify,
+  startScheduler,
+  stopScheduler,
+  enable,
+  disable,
+};
 })();
 
 window.TikoWidgetNotifications = TikoWidgetNotifications;
