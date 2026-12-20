@@ -1,8 +1,10 @@
 /**
- * TikoChi Flame Character (v4)
+ * TikoChi Flame Character (v5)
  *
- * Rounded dark core (no carrot silhouette), flames wrapping the
- * bottom of the core, inner bright tongues for depth.
+ * Stylized vector match of the reference art:
+ * hooded dark core with sharp white eyes, red flame hugging the
+ * left, blue flame hugging the right and topping the head, a flame
+ * column under the chin, and a swirling two-color base ring.
  */
 
 const TikoFlame = (() => {
@@ -30,27 +32,30 @@ const TikoFlame = (() => {
     }[m] || m;
   }
 
+  /* Sharp slit eyes; mood changes lid shape only (no mouth, per ref) */
   function eyesGroup(mood) {
-    const white = 'fill="#ffffff"';
-    const stroke = 'stroke="#ffffff" stroke-width="2.4" fill="none" stroke-linecap="round"';
+    const w = 'fill="#ffffff"';
 
-    if (mood === 'excited') {
-      return '<path d="M38 51 Q42 46 46 51" ' + stroke + '/>' +
-             '<path d="M50 51 Q54 46 58 51" ' + stroke + '/>';
-    }
     if (mood === 'sleepy') {
-      return '<path d="M38 50 Q42 54 46 50" ' + stroke + '/>' +
-             '<path d="M50 50 Q54 54 58 50" ' + stroke + '/>' +
-             '<path d="M66 32 h5 l-5 5 h5" stroke="#34D5FF" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+      return '<path d="M38 49 L46 47.5 L45 50.5 L38.5 51 Z" ' + w + '/>' +
+             '<path d="M58 49 L50 47.5 L51 50.5 L57.5 51 Z" ' + w + '/>' +
+             '<path d="M66 30 h5 l-5 5 h5" stroke="#34D5FF" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
     }
     if (mood === 'worried') {
-      return '<use href="#tk-eye" transform="translate(42 51) rotate(-10) scale(0.8)" ' + white + '/>' +
-             '<use href="#tk-eye" transform="translate(54 51) rotate(10) scale(0.8)" ' + white + '/>' +
-             '<path d="M38 44 L45 46" ' + stroke + '/>' +
-             '<path d="M58 44 L51 46" ' + stroke + '/>';
+      return '<path d="M39 49.5 L45 47.5 L44.5 50.5 L40 51 Z" ' + w + '/>' +
+             '<path d="M57 49.5 L51 47.5 L51.5 50.5 L56 51 Z" ' + w + '/>' +
+             '<path d="M38 44 L45 45.5" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" fill="none"/>' +
+             '<path d="M58 44 L51 45.5" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" fill="none"/>';
     }
-    return '<use href="#tk-eye" transform="translate(42 50) rotate(-12)" ' + white + '/>' +
-           '<use href="#tk-eye" transform="translate(54 50) rotate(12)" ' + white + '/>';
+    if (mood === 'excited') {
+      return '<path d="M37 48.5 L46 44.5 L45 50.5 L38.5 51.5 Z" ' + w + '/>' +
+             '<path d="M59 48.5 L50 44.5 L51 50.5 L57.5 51.5 Z" ' + w + '/>' +
+             '<use href="#tk-sparkp" transform="translate(26 22) scale(0.8)" fill="#FF304D"/>' +
+             '<use href="#tk-sparkp" transform="translate(70 20) scale(0.8)" fill="#34D5FF"/>';
+    }
+    /* calm + proud */
+    return '<path d="M37 49 L46 45.5 L45 50.5 L38.5 51.5 Z" ' + w + '/>' +
+           '<path d="M59 49 L50 45.5 L51 50.5 L57.5 51.5 Z" ' + w + '/>';
   }
 
   function render(s) {
@@ -68,8 +73,7 @@ const TikoFlame = (() => {
     ' role="img" aria-label="شعله تیکو با حال ' + moodLabel(mood) + '">' +
       '<defs>' +
         '<path id="tk-drop" d="M0 -22 C9 -9 13 -1 13 7 C13 16 7 21 0 21 C-7 21 -13 16 -13 7 C-13 -1 -9 -9 0 -22 Z"/>' +
-        '<path id="tk-eye" d="M-4.5 0 Q0 -4 4.5 0 Q0 4 -4.5 0 Z"/>' +
-        '<path id="tk-sparkp" d="M0 -4 L2.5 0 L0 4 L-2.5 0 Z"/>' +
+        '<path id="tk-sparkp" d="M0 -4 C2 -2 2.5 0 1.5 2 C0.8 3.4 -0.8 3.4 -1.5 2 C-2.5 0 -2 -2 0 -4 Z"/>' +
         '<linearGradient id="tk-red" x1="0" y1="1" x2="0" y2="0">' +
           '<stop offset="0%" stop-color="#FF6038"/><stop offset="100%" stop-color="#FF304D"/>' +
         '</linearGradient>' +
@@ -82,45 +86,51 @@ const TikoFlame = (() => {
         '<linearGradient id="tk-blue2" x1="0" y1="1" x2="0" y2="0">' +
           '<stop offset="0%" stop-color="#34D5FF"/><stop offset="100%" stop-color="#7EE3FF"/>' +
         '</linearGradient>' +
-        '<linearGradient id="tk-ring" x1="0" y1="0" x2="1" y2="0">' +
-          '<stop offset="0%" stop-color="#FF304D"/>' +
-          '<stop offset="50%" stop-color="#713BFF"/>' +
-          '<stop offset="100%" stop-color="#168BFF"/>' +
-        '</linearGradient>' +
       '</defs>' +
 
-      '<ellipse class="tk-ring" cx="48" cy="86" rx="19" ry="4.5" fill="none" stroke="url(#tk-ring)" stroke-width="2.5"/>' +
-
-      '<g class="flame-red">' +
-        '<use href="#tk-drop" transform="translate(41 30) rotate(-14) scale(1.05)" fill="url(#tk-red)"/>' +
-        '<use href="#tk-drop" transform="translate(30 44) rotate(-32) scale(0.8)" fill="url(#tk-red)"/>' +
-        '<use href="#tk-drop" transform="translate(38 40) rotate(-8) scale(0.5)" fill="url(#tk-red2)"/>' +
-        '<use href="#tk-drop" transform="translate(31 60) rotate(-140) scale(0.55)" fill="url(#tk-red)"/>' +
+      /* base swirl: two tapered crescents crossing */
+      '<g class="tk-swirl">' +
+        '<path d="M18 82 C26 90 46 92 62 86 C48 94 26 92 18 82 Z" fill="url(#tk-red)"/>' +
+        '<path d="M78 82 C70 90 50 92 34 86 C48 94 70 92 78 82 Z" fill="url(#tk-blue)"/>' +
       '</g>' +
 
-      '<g class="flame-blue">' +
-        '<use href="#tk-drop" transform="translate(55 28) rotate(12) scale(1.15)" fill="url(#tk-blue)"/>' +
-        '<use href="#tk-drop" transform="translate(66 44) rotate(32) scale(0.8)" fill="url(#tk-blue)"/>' +
-        '<use href="#tk-drop" transform="translate(58 40) rotate(8) scale(0.5)" fill="url(#tk-blue2)"/>' +
-        '<use href="#tk-drop" transform="translate(65 60) rotate(140) scale(0.55)" fill="url(#tk-blue)"/>' +
-      '</g>' +
-
-      '<g class="flame-core">' +
-        '<path d="M48 32 C57 38 63 46 62 55 C61 65 54 71 48 74 C42 71 35 65 34 55 C33 46 39 38 48 32 Z" fill="#090719"/>' +
-      '</g>' +
-
+      /* lower flame column under the chin */
       '<g class="flame-tail">' +
-        '<use href="#tk-drop" transform="translate(45 70) rotate(186) scale(0.5)" fill="url(#tk-red)"/>' +
-        '<use href="#tk-drop" transform="translate(51 70) rotate(174) scale(0.5)" fill="url(#tk-blue)"/>' +
+        '<use href="#tk-drop" transform="translate(44 74) rotate(180) scale(0.55)" fill="url(#tk-red)"/>' +
+        '<use href="#tk-drop" transform="translate(52 74) rotate(180) scale(0.55)" fill="url(#tk-blue)"/>' +
       '</g>' +
+
+      /* red wrap: left side of the hood */
+      '<g class="flame-red">' +
+        '<use href="#tk-drop" transform="translate(44 18) rotate(-10) scale(0.9)" fill="url(#tk-red)"/>' +
+        '<use href="#tk-drop" transform="translate(36 34) rotate(-24) scale(0.95)" fill="url(#tk-red)"/>' +
+        '<use href="#tk-drop" transform="translate(30 46) rotate(-38) scale(0.7)" fill="url(#tk-red)"/>' +
+        '<use href="#tk-drop" transform="translate(40 40) rotate(-14) scale(0.45)" fill="url(#tk-red2)"/>' +
+      '</g>' +
+
+      /* blue wrap: right side + tallest top lick */
+      '<g class="flame-blue">' +
+        '<use href="#tk-drop" transform="translate(52 14) rotate(8) scale(1.05)" fill="url(#tk-blue)"/>' +
+        '<use href="#tk-drop" transform="translate(60 34) rotate(24) scale(0.95)" fill="url(#tk-blue)"/>' +
+        '<use href="#tk-drop" transform="translate(66 46) rotate(38) scale(0.7)" fill="url(#tk-blue)"/>' +
+        '<use href="#tk-drop" transform="translate(56 40) rotate(14) scale(0.45)" fill="url(#tk-blue2)"/>' +
+      '</g>' +
+
+      /* hooded dark core */
+      '<g class="flame-core">' +
+        '<path d="M48 26 C60 30 66 40 64 50 C62 58 54 64 48 68 C42 64 34 58 32 50 C30 40 36 30 48 26 Z" fill="#090719"/>' +
+      '</g>' +
+
+      /* blue neck twist crossing in front, per reference */
+      '<use href="#tk-drop" transform="translate(52 62) rotate(150) scale(0.4)" fill="url(#tk-blue)"/>' +
 
       '<g class="tk-face">' + eyesGroup(mood) + '</g>' +
 
       '<g class="tk-sparks">' +
-        '<use class="tk-spark" href="#tk-sparkp" transform="translate(24 26)" fill="#FF304D"/>' +
-        '<use class="tk-spark" href="#tk-sparkp" transform="translate(72 24)" fill="#168BFF"/>' +
-        '<use class="tk-spark" href="#tk-sparkp" transform="translate(20 62) scale(0.7)" fill="#FF6038"/>' +
-        '<use class="tk-spark" href="#tk-sparkp" transform="translate(76 60) scale(0.7)" fill="#34D5FF"/>' +
+        '<use class="tk-spark" href="#tk-sparkp" transform="translate(22 26) rotate(-20)" fill="#FF304D"/>' +
+        '<use class="tk-spark" href="#tk-sparkp" transform="translate(74 24) rotate(20)" fill="#168BFF"/>' +
+        '<use class="tk-spark" href="#tk-sparkp" transform="translate(18 60) rotate(-30) scale(0.7)" fill="#FF6038"/>' +
+        '<use class="tk-spark" href="#tk-sparkp" transform="translate(78 58) rotate(30) scale(0.7)" fill="#34D5FF"/>' +
       '</g>' +
     '</svg>';
   }
