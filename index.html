@@ -861,9 +861,20 @@
 <script src="/assets/js/ui/install.js" defer></script>
 <script src="/assets/js/core/updater.js" defer></script>
 <script src="/assets/js/app.js" defer></script>
+<!-- ===== TIKOCHI FLAME WIDGET ===== -->
 <link rel="stylesheet" href="/assets/css/widget.css">
 <script src="/assets/js/features/widget-character.js" defer></script>
+<script src="/assets/js/features/widget-notifications.js" defer></script>
 <script src="/assets/js/features/widget.js" defer></script>
+<script src="/assets/js/features/widget-install.js" defer></script>
+<script src="/assets/js/features/widget-settings-entry.js" defer></script>
+<script>
+  window.addEventListener('load', function () {
+    if (window.TikoWidget) window.TikoWidget.init();
+    if (window.TikoWidgetInstall) window.TikoWidgetInstall.init();
+  });
+</script>
+
 <script>
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener("load", function () {
