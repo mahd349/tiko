@@ -299,6 +299,51 @@
   padding: 6px 8px;
   border-radius: 6px;
 }
+/* --- Flame layers & flicker --- */
+.tiko-flame .flame-layer {
+  transform-origin: 32px 58px;
+  transform-box: view-box;
+}
+
+.flame-outer { animation: flick-a 1.8s ease-in-out infinite; }
+.flame-inner { animation: flick-b 1.3s ease-in-out infinite; }
+.flame-core  { animation: flick-c 0.9s ease-in-out infinite; }
+.spark-left  { animation: spark-l 1.5s ease-in-out infinite; }
+.spark-right { animation: spark-r 1.7s ease-in-out infinite; }
+
+@keyframes flick-a {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50%      { transform: scale(1.03, 0.97) rotate(-1.5deg); }
+}
+@keyframes flick-b {
+  0%, 100% { transform: scale(1); }
+  40%      { transform: scale(0.96, 1.05) rotate(1deg); }
+}
+@keyframes flick-c {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50%      { transform: scale(1.06, 0.94) translateY(-1px); }
+}
+@keyframes spark-l {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; }
+  50%      { transform: scale(0.9, 1.1) rotate(-3deg); opacity: 0.6; }
+}
+@keyframes spark-r {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; }
+  50%      { transform: scale(0.9, 1.1) rotate(3deg); opacity: 0.6; }
+}
+
+.tiko-flame[data-mood="excited"] .flame-outer {
+  animation-duration: 1.1s;
+}
+.tiko-flame[data-mood="sleepy"] .flame-layer {
+  animation-duration: 3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flame-outer, .flame-inner, .flame-core, .spark-left, .spark-right {
+    animation: none;
+  }
+}
 
 .tiko-widget__footer {
   margin-top: 8px;
