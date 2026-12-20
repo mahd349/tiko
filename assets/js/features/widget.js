@@ -1,9 +1,8 @@
 /**
- * TikoChi Floating Widget
+ * TikoChi Floating Widget (v2)
  *
- * Reads the same localStorage keys as the rest of the app (pd_*),
- * renders a small flame character, and exposes a panel with today's status.
- * This file does NOT write back user data, only widget UI state.
+ * Adds settings UI and notification integration on top of the
+ * original flame widget from part 1.
  */
 
 const TikoWidget = (() => {
@@ -12,9 +11,7 @@ const TikoWidget = (() => {
   const STORAGE_KEY = 'pd_widget_prefs';
   const BUBBLE_ID   = 'tikoWidget';
 
-  const defaultPrefs = { enabled: true, lastShownMessage: '' };
-
-  // --- Storage helpers -----------------------------------------------------
+  const defaultPrefs = { enabled: true, installDismissedAt: 0 };
 
   function loadPrefs() {
     try {
@@ -28,7 +25,37 @@ const TikoWidget = (() => {
 
   // --- Data reading (matches store.js schema) ------------------------------
 
-  function readStore() {
+  function isoDate(d) { return d.toISOString().slice(0, 10); }
+
+  function jalaliISO(iso) {
+    if (window.TikoCalendar && window.TikoCalendar.toJalaliISO) {
+      return window.TikoCalendar.toJalaliISO(iso);
+    }
+    return iso;
+  }
+
+  function normalizeDate(v) {
+    if (!v) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return jalaliISO(v);
+    return v;
+  }
+
+  function isHabitDueToday(h, date) {
+    const dow = date.getDay();
+    if (!h.weekdays || !Array.isArray(h.weekdays) || h.weekdays.length === 7) return true;
+    return h.weekdays.includes(dow);
+  }
+
+  function isCompleted(entry, habit) {
+    if (!entry) return false;
+    const goal = Number(habit.goal || 1);
+    if (habit.type === 'checkbox') return !!entry.done;
+    if (habit.type === 'number')   return Number(entry.value || 0) >= goal;
+    if (habit.type === 'timer')    return Number(entry.seconds || 0) >= goal;
+    return !!entry.done;
+  }
+
+  function getData() {
     const safe = (k) => {
       try { return JSON.parse(localStorage.getItem(k) || 'null'); }
       catch { return null; }
@@ -41,7 +68,6 @@ const TikoWidget = (() => {
     const today = isoDate(new Date());
     const todayJ = jalaliISO(today);
 
-    // Habits due today
     const todaysHabits = habits.filter(h => isHabitDueToday(h, new Date()));
 
     let doneHabits = 0;
@@ -50,7 +76,6 @@ const TikoWidget = (() => {
       if (entry && entry[todayJ] && isCompleted(entry[todayJ], h)) doneHabits++;
     });
 
-    // Tasks due today
     const todaysTasks = tasks.filter(t => {
       if (t.done) return false;
       if (!t.date) return false;
@@ -61,11 +86,9 @@ const TikoWidget = (() => {
       t.done && normalizeDate(t.date) === todayJ
     ).length;
 
-    // Best streak across all habits
     const bestStreak = habits.reduce((max, h) =>
       Math.max(max, Number(h.bestStreak || 0)), 0);
 
-    // Current best active streak
     const currentStreak = habits.reduce((max, h) =>
       Math.max(max, Number(h.streak || 0)), 0);
 
@@ -82,41 +105,6 @@ const TikoWidget = (() => {
       hasAnyHabits: habits.length > 0,
       hour: new Date().getHours(),
     };
-  }
-
-  // --- Helpers (lightweight, no store.js dependency) ----------------------
-
-  function isoDate(d) {
-    return d.toISOString().slice(0, 10);
-  }
-
-  function jalaliISO(iso) {
-    // Use app's calendar helper if available; else fallback to raw ISO
-    if (window.TikoCalendar && window.TikoCalendar.toJalaliISO) {
-      return window.TikoCalendar.toJalaliISO(iso);
-    }
-    return iso;
-  }
-
-  function normalizeDate(v) {
-    if (!v) return '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return jalaliISO(v);
-    return v; // assume already Jalali ISO
-  }
-
-  function isHabitDueToday(h, date) {
-    const dow = date.getDay(); // 0=Sun
-    if (!h.weekdays || !Array.isArray(h.weekdays) || h.weekdays.length === 7) return true;
-    return h.weekdays.includes(dow);
-  }
-
-  function isCompleted(entry, habit) {
-    if (!entry) return false;
-    const goal = Number(habit.goal || 1);
-    if (habit.type === 'checkbox') return !!entry.done;
-    if (habit.type === 'number')   return Number(entry.value || 0) >= goal;
-    if (habit.type === 'timer')    return Number(entry.seconds || 0) >= goal;
-    return !!entry.done;
   }
 
   // --- Messages ------------------------------------------------------------
@@ -176,6 +164,7 @@ const TikoWidget = (() => {
   let bubble = null;
   let panel = null;
   let isOpen = false;
+  let settingsMode = false;
 
   function ensureRoot() {
     if (root) return root;
@@ -187,14 +176,51 @@ const TikoWidget = (() => {
     return root;
   }
 
+  function settingsFormHtml() {
+    const notif = window.TikoWidgetNotifications;
+    const prefs = notif ? notif.loadPrefs() : { enabled: false, time: '20:00', onlyIfIncomplete: true };
+    const supported = notif ? notif.isSupported() : false;
+    const perm = supported && 'Notification' in window ? Notification.permission : 'unsupported';
+
+    let permNote = '';
+    if (!supported) {
+      permNote = '<div class="widget-note">مرورگر شما نوتیفیکیشن را پشتیبانی نمی‌کند.</div>';
+    } else if (perm === 'denied') {
+      permNote = '<div class="widget-note">دسترسی نوتیفیکیشن بسته شده. از تنظیمات مرورگر باز کنید.</div>';
+    }
+
+    return `
+      <div class="tiko-widget__settings">
+        <div class="tiko-widget__settings-row">
+          <label class="widget-label">
+            <input type="checkbox" id="widgetNotifToggle" ${prefs.enabled ? 'checked' : ''} ${!supported || perm === 'denied' ? 'disabled' : ''}>
+            یادآوری روزانه
+          </label>
+        </div>
+        <div class="tiko-widget__settings-row">
+          <label class="widget-label">ساعت یادآوری</label>
+          <input type="time" id="widgetNotifTime" class="widget-input" value="${prefs.time || '20:00'}" dir="ltr">
+        </div>
+        <div class="tiko-widget__settings-row">
+          <label class="widget-label">
+            <input type="checkbox" id="widgetNotifOnly" ${prefs.onlyIfIncomplete ? 'checked' : ''}>
+            فقط اگر کارها تمام نشده بود
+          </label>
+        </div>
+        ${permNote}
+        <div class="tiko-widget__settings-actions">
+          <button class="tiko-widget__install-btn" id="widgetSaveSettings">ذخیره</button>
+          <button class="tiko-widget__dismiss" id="widgetBackToMain">بازگشت</button>
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
-    if (!loadPrefs().enabled) { hide(); return; }
+    const widgetPrefs = loadPrefs();
+    if (!widgetPrefs.enabled) { hide(); return; }
 
-    const data = readStore();
-    const mood = window.TikoFlame
-      ? window.TikoFlame.pickMood(data)
-      : 'calm';
-
+    const data = getData();
     const isUrgent = !data.allDone &&
                      data.currentStreak > 0 &&
                      data.remaining <= 2 &&
@@ -215,8 +241,9 @@ const TikoWidget = (() => {
         <button class="tiko-widget__dismiss" data-widget-action="dismiss-install">بعداً</button>
       </div>` : '';
 
-    root.innerHTML = `
-      <div class="tiko-widget__panel" role="region" aria-label="وضعیت امروز">
+    const panelContent = settingsMode
+      ? settingsFormHtml()
+      : `
         <div class="tiko-widget__greeting">${greeting()}</div>
         <div class="tiko-widget__message">${pickMessage(data)}</div>
         <div class="tiko-widget__stats">
@@ -234,9 +261,16 @@ const TikoWidget = (() => {
           </div>
         </div>
         ${installRow}
+        <div class="tiko-widget__footer">
+          <button class="tiko-widget__dismiss" data-widget-action="open-settings">تنظیمات</button>
+        </div>
+      `;
+
+    root.innerHTML = `
+      <div class="tiko-widget__panel" role="region" aria-label="وضعیت امروز">
+        ${panelContent}
       </div>
-      <button class="tiko-widget__bubble" aria-expanded="false"
-              aria-controls="${BUBBLE_ID}-panel">
+      <button class="tiko-widget__bubble" aria-expanded="false" aria-controls="${BUBBLE_ID}-panel">
         ${svg}
       </button>
     `;
@@ -247,13 +281,55 @@ const TikoWidget = (() => {
 
     bubble.addEventListener('click', toggle);
     root.addEventListener('click', onRootClick);
+
+    if (settingsMode) bindSettingsEvents();
+  }
+
+  function bindSettingsEvents() {
+    const saveBtn = root.querySelector('#widgetSaveSettings');
+    const backBtn = root.querySelector('#widgetBackToMain');
+    const toggle  = root.querySelector('#widgetNotifToggle');
+    const timeEl  = root.querySelector('#widgetNotifTime');
+    const onlyEl  = root.querySelector('#widgetNotifOnly');
+
+    if (backBtn) backBtn.addEventListener('click', () => {
+      settingsMode = false;
+      render();
+    });
+
+    if (saveBtn) saveBtn.addEventListener('click', async () => {
+      const notif = window.TikoWidgetNotifications;
+      if (!notif) return;
+
+      const wantsEnabled = toggle ? toggle.checked : false;
+      const time = timeEl ? timeEl.value : '20:00';
+      const onlyIfIncomplete = onlyEl ? onlyEl.checked : true;
+
+      if (wantsEnabled) {
+        const perm = await notif.requestPermission();
+        if (perm === 'granted') {
+          notif.enable(time);
+          notif.savePrefs({ enabled: true, time, onlyIfIncomplete });
+        } else {
+          notif.savePrefs({ enabled: false, time, onlyIfIncomplete });
+        }
+      } else {
+        notif.disable();
+        notif.savePrefs({ enabled: false, time, onlyIfIncomplete });
+      }
+
+      settingsMode = false;
+      render();
+    });
   }
 
   function toggle() {
     isOpen = !isOpen;
+    if (!isOpen) settingsMode = false;
     root.classList.toggle('is-open', isOpen);
     root.classList.toggle('is-collapsed', !isOpen);
     bubble.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    if (isOpen) render();
   }
 
   function onRootClick(e) {
@@ -266,6 +342,9 @@ const TikoWidget = (() => {
       p.installDismissedAt = Date.now();
       savePrefs(p);
       e.target.closest('.tiko-widget__install').remove();
+    } else if (action === 'open-settings') {
+      settingsMode = true;
+      render();
     }
   }
 
@@ -276,27 +355,19 @@ const TikoWidget = (() => {
   function enable()  { const p = loadPrefs(); p.enabled = true;  savePrefs(p); render(); }
   function disable() { const p = loadPrefs(); p.enabled = false; savePrefs(p); hide(); }
 
-  // --- Install prompt logic (detailed implementation in part 3) ------------
-
   function shouldOfferInstall() {
     const p = loadPrefs();
     if (p.installDismissedAt && Date.now() - p.installDismissedAt < 14 * 86400000) return false;
-    // Standalone PWA already installed -> no offer
     if (window.matchMedia('(display-mode: standalone)').matches) return false;
     return 'serviceWorker' in navigator;
   }
 
-  // --- Public API ----------------------------------------------------------
-
   function init() {
-    // Wait for store to be ready
     const start = () => {
       render();
-      // Re-render on tab visibility change so mood stays fresh
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) render();
       });
-      // Re-render when storage changes in another tab
       window.addEventListener('storage', (e) => {
         if (e.key && e.key.startsWith('pd_')) render();
       });
@@ -309,7 +380,7 @@ const TikoWidget = (() => {
     }
   }
 
-  return { init, enable, disable, render, hide };
+  return { init, enable, disable, render, hide, getData };
 })();
 
 window.TikoWidget = TikoWidget;
