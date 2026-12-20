@@ -1,9 +1,10 @@
 /**
- * TikoChi Flame Widget v6
+ * TikoChi Flame Widget v7
  *
- * In-page companion bubble plus the phone-side presence the web
- * platform actually allows: install prompt, app-icon badge with the
- * remaining count, and local daily reminders. Controls apply live.
+ * Desktop: docks into the empty sidebar gap above the footer divider.
+ * Mobile: floats above the bottom nav. Panel placement is computed
+ * inline (up / side) so it never clips or covers the footer buttons.
+ * Includes app-icon badge, local reminders, and install flow.
  */
 
 const TikoWidget = (() => {
@@ -13,6 +14,7 @@ const TikoWidget = (() => {
   const NOTIF_KEY = 'pd_widget_notifications';
   const SENT_KEY = 'pd_widget_notif_last';
   const BUBBLE_ID = 'tikoWidget';
+  const SIZE = 64;
 
   const defaultPrefs = { enabled: true, badge: true, installDismissedAt: 0 };
   const defaultNotif = { enabled: false, time: '20:00', onlyIfIncomplete: true };
@@ -106,7 +108,7 @@ const TikoWidget = (() => {
     return pool[Math.floor(Math.random() * pool.length)].replace('%n', toFa(d.remaining));
   }
 
-  /* ---------- app-icon badge (phone home screen) ---------- */
+  /* ---------- app-icon badge ---------- */
 
   async function syncBadge() {
     const p = loadPrefs();
@@ -214,17 +216,49 @@ const TikoWidget = (() => {
 
   function applyPosition() {
     if (!root) return;
+    const vw = window.innerWidth, vh = window.innerHeight;
     const sb = document.getElementById('sidebar');
-    let visible = false;
+    const footer = document.querySelector('.sidebar-footer');
+    let sr = null;
     if (sb) {
       const r = sb.getBoundingClientRect();
-      visible = r.width > 0 && r.left < window.innerWidth && r.right > 0;
+      if (r.width > 0 && r.left < vw && r.right > 0) sr = r;
     }
-    root.classList.toggle('is-left', visible);
-    if (visible) { root.style.left = ''; root.style.right = 'auto'; }
-    else { root.style.left = ''; root.style.right = ''; }
+
+    let bottom, right;
+    if (sr) {
+      const fr = footer ? footer.getBoundingClientRect() : null;
+      bottom = fr ? Math.max(20, vh - fr.top + 14) : 230;
+      right = Math.max(12, vw - sr.right + Math.round((sr.width - SIZE) / 2));
+    } else {
+      bottom = 128;
+      right = 14;
+    }
+    root.style.bottom = bottom + 'px';
+    root.style.right = right + 'px';
+    root.style.left = 'auto';
+
     const panel = root.querySelector('.tiko-widget__panel');
-    if (panel) panel.style.maxWidth = Math.max(180, Math.min(250, window.innerWidth - 32)) + 'px';
+    if (!panel) return;
+    const above = vh - bottom - SIZE - 12;
+    if (above >= 260) {
+      panel.style.top = 'auto';
+      panel.style.bottom = (SIZE + 10) + 'px';
+      panel.style.right = '0';
+      panel.style.left = 'auto';
+      panel.style.transformOrigin = 'bottom right';
+      panel.style.maxHeight = Math.min(440, above) + 'px';
+      panel.style.maxWidth = Math.max(180, Math.min(250, vw - 32)) + 'px';
+    } else {
+      const sideSpace = vw - right - SIZE - 24;
+      panel.style.top = 'auto';
+      panel.style.bottom = '0';
+      panel.style.right = (SIZE + 12) + 'px';
+      panel.style.left = 'auto';
+      panel.style.transformOrigin = 'bottom right';
+      panel.style.maxHeight = Math.min(440, vh - bottom - 16) + 'px';
+      panel.style.maxWidth = Math.max(160, Math.min(250, sideSpace)) + 'px';
+    }
   }
 
   /* ---------- ui ---------- */
@@ -241,14 +275,14 @@ const TikoWidget = (() => {
     return root;
   }
 
-  function phoneSectionHtml(d) {
+  function phoneSectionHtml() {
     const p = loadPrefs();
     const n = loadNotif();
     const diag = diagnoseNotif();
     const canRemind = diag.ok && diag.permission !== 'denied';
     const badgeSupported = 'setAppBadge' in navigator;
 
-    let note = '';
+    let note;
     if (!badgeSupported && !canRemind) note = 'این مرورگر نشان آیکون و اعلان را پشتیبانی نمی‌کند.';
     else if (!badgeSupported) note = 'نشانِ تعداد روی آیکون در این مرورگر نیست؛ یادآوری کار می‌کند.';
     else if (diag.reason === 'not-secure') note = 'اعلان فقط روی آدرس اینترنتی امن کار می‌کند، نه فایل محلی.';
@@ -258,7 +292,7 @@ const TikoWidget = (() => {
     const installRow = isStandalone()
       ? '<div class="tiko-widget__installed">روی دستگاه نصب شده ✓</div>'
       : '<button class="tiko-widget__install-btn" data-widget-action="install">نصب روی گوشی 📲</button>' +
-        (p.installDismissedAt ? '' : '<button class="tiko-widget__dismiss" data-widget-action="dismiss-install">بعداً</button>');
+        '<button class="tiko-widget__dismiss" data-widget-action="dismiss-install">بعداً</button>';
 
     return '<div class="tiko-widget__phone">' +
       '<div class="tiko-widget__phone-title">روی گوشیِ تو</div>' +
@@ -292,7 +326,7 @@ const TikoWidget = (() => {
           '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">بهترین</span><span class="tiko-widget__stat-value">' + toFa(d.bestStreak) + '</span></div>' +
           '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">مانده</span><span class="tiko-widget__stat-value">' + toFa(d.remaining) + '/' + toFa(d.total) + '</span></div>' +
         '</div>' +
-        phoneSectionHtml(d) +
+        phoneSectionHtml() +
       '</div>' +
       '<button class="tiko-widget__bubble" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-controls="' + BUBBLE_ID + '-panel" aria-label="باز کردن ویجت تیکو">' + svg + '</button>';
 
@@ -300,6 +334,7 @@ const TikoWidget = (() => {
     bubble.addEventListener('click', toggle);
     root.addEventListener('click', onRootClick);
     root.addEventListener('change', onRootChange);
+    applyPosition();
     syncBadge();
   }
 
@@ -307,7 +342,7 @@ const TikoWidget = (() => {
     isOpen = !isOpen;
     root.classList.toggle('is-open', isOpen);
     bubble.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    if (isOpen) applyPosition();
+    applyPosition();
   }
 
   function onRootClick(e) {
@@ -315,9 +350,7 @@ const TikoWidget = (() => {
     if (a === 'install') runInstall();
     else if (a === 'dismiss-install') {
       const p = loadPrefs(); p.installDismissedAt = Date.now(); savePrefs(p);
-      const w = e.target.closest('.tiko-widget__row, .tiko-widget__phone');
-      const btn = e.target;
-      if (btn) btn.remove();
+      e.target.remove();
     }
   }
 
@@ -361,6 +394,7 @@ const TikoWidget = (() => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(applyPosition, 150);
     });
+    document.addEventListener('click', () => { setTimeout(applyPosition, 320); });
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; render(); });
     window.addEventListener('appinstalled', () => { deferredPrompt = null; render(); syncBadge(); });
     if (loadNotif().enabled) startScheduler();
