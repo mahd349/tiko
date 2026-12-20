@@ -176,45 +176,52 @@ const TikoWidget = (() => {
     return root;
   }
 
-  function settingsFormHtml() {
-    const notif = window.TikoWidgetNotifications;
-    const prefs = notif ? notif.loadPrefs() : { enabled: false, time: '20:00', onlyIfIncomplete: true };
-    const supported = notif ? notif.isSupported() : false;
-    const perm = supported && 'Notification' in window ? Notification.permission : 'unsupported';
-
-    let permNote = '';
-    if (!supported) {
-      permNote = '<div class="widget-note">مرورگر شما نوتیفیکیشن را پشتیبانی نمی‌کند.</div>';
-    } else if (perm === 'denied') {
-      permNote = '<div class="widget-note">دسترسی نوتیفیکیشن بسته شده. از تنظیمات مرورگر باز کنید.</div>';
-    }
-
-    return `
-      <div class="tiko-widget__settings">
-        <div class="tiko-widget__settings-row">
-          <label class="widget-label">
-            <input type="checkbox" id="widgetNotifToggle" ${prefs.enabled ? 'checked' : ''} ${!supported || perm === 'denied' ? 'disabled' : ''}>
-            یادآوری روزانه
-          </label>
-        </div>
-        <div class="tiko-widget__settings-row">
-          <label class="widget-label">ساعت یادآوری</label>
-          <input type="time" id="widgetNotifTime" class="widget-input" value="${prefs.time || '20:00'}" dir="ltr">
-        </div>
-        <div class="tiko-widget__settings-row">
-          <label class="widget-label">
-            <input type="checkbox" id="widgetNotifOnly" ${prefs.onlyIfIncomplete ? 'checked' : ''}>
-            فقط اگر کارها تمام نشده بود
-          </label>
-        </div>
-        ${permNote}
-        <div class="tiko-widget__settings-actions">
-          <button class="tiko-widget__install-btn" id="widgetSaveSettings">ذخیره</button>
-          <button class="tiko-widget__dismiss" id="widgetBackToMain">بازگشت</button>
-        </div>
-      </div>
-    `;
+function settingsFormHtml() {
+  const notif = window.TikoWidgetNotifications;
+  if (!notif) {
+    return '<div class="widget-note">اسکریپت اعلان بارگذاری نشده. کنسول مرورگر را چک کن.</div>';
   }
+
+  const prefs = notif.loadPrefs();
+  const diag = notif.diagnose();
+
+  let permNote = '';
+  let canToggle = diag.ok && diag.permission !== 'denied';
+
+  if (diag.reason === 'no-api') {
+    permNote = '<div class="widget-note">این مرورگر اعلان را پشتیبانی نمی‌کند.</div>';
+  } else if (diag.reason === 'not-secure') {
+    permNote = '<div class="widget-note">اعلان فقط روی آدرس اینترنتی امن کار می‌کند، نه فایل محلی.</div>';
+  } else if (diag.permission === 'denied') {
+    permNote = '<div class="widget-note">دسترسی اعلان بسته شده. از تنظیمات مرورگر بازش کن.</div>';
+  }
+
+  return `
+    <div class="tiko-widget__settings">
+      <div class="tiko-widget__settings-row">
+        <label class="widget-label">
+          <input type="checkbox" id="widgetNotifToggle" ${prefs.enabled ? 'checked' : ''} ${canToggle ? '' : 'disabled'}>
+          یادآوری روزانه
+        </label>
+      </div>
+      <div class="tiko-widget__settings-row">
+        <label class="widget-label">ساعت یادآوری</label>
+        <input type="time" id="widgetNotifTime" class="widget-input" value="${prefs.time || '20:00'}" dir="ltr">
+      </div>
+      <div class="tiko-widget__settings-row">
+        <label class="widget-label">
+          <input type="checkbox" id="widgetNotifOnly" ${prefs.onlyIfIncomplete ? 'checked' : ''}>
+          فقط اگر کارها تمام نشده بود
+        </label>
+      </div>
+      ${permNote}
+      <div class="tiko-widget__settings-actions">
+        <button class="tiko-widget__install-btn" id="widgetSaveSettings">ذخیره</button>
+        <button class="tiko-widget__dismiss" id="widgetBackToMain">بازگشت</button>
+      </div>
+    </div>
+  `;
+}
 
   function render() {
     const widgetPrefs = loadPrefs();
