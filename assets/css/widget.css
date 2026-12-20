@@ -1,258 +1,83 @@
-/* ===== TikoChi Flame Widget ===== */
-
+/* ===== TikoChi Flame Widget v5 ===== */
 :root {
   --widget-size: 64px;
   --widget-bg: rgba(9, 7, 25, 0.92);
   --widget-border: rgba(113, 59, 255, 0.35);
   --widget-shadow: 0 8px 32px rgba(113, 59, 255, 0.25);
-  --tk-red: #FF304D;
-  --tk-orange: #FF6038;
-  --tk-blue: #168BFF;
-  --tk-cyan: #34D5FF;
-  --tk-purple: #713BFF;
-  --tk-core: #090719;
 }
 
-/* Mobile first: sidebar is hidden, so the right corner is free
-   (the plus button lives on the left in RTL). */
-.tiko-widget {
-  position: fixed;
-  bottom: 128px;
-  right: 14px;
-  left: auto;
-  width: var(--widget-size);
-  height: var(--widget-size);
-  z-index: 900;
-  pointer-events: none;
-}
-
-/* Desktop: the sidebar owns the right edge, so mirror the bubble
-   to the physical left to stop it covering the theme/tools buttons. */
+.tiko-widget { position: fixed; bottom: 128px; right: 14px; left: auto; width: var(--widget-size); height: var(--widget-size); z-index: 900; pointer-events: none; }
 @media (min-width: 900px) {
-  .tiko-widget {
-    right: auto;
-    left: 24px;
-    bottom: 28px;
-  }
-  .tiko-widget__panel {
-    right: auto;
-    left: 0;
-    transform-origin: bottom left;
-  }
+  .tiko-widget { right: auto; left: 24px; bottom: 28px; }
+  .tiko-widget__panel { right: auto; left: 0; transform-origin: bottom left; }
 }
 
-.tiko-widget__bubble {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: var(--widget-size);
-  height: var(--widget-size);
-  border-radius: 50%;
-  background: var(--widget-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 2px solid var(--widget-border);
-  box-shadow: var(--widget-shadow);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  padding: 0;
-}
-
+.tiko-widget__bubble { position: absolute; right: 0; bottom: 0; width: var(--widget-size); height: var(--widget-size); border-radius: 50%; background: var(--widget-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 2px solid var(--widget-border); box-shadow: var(--widget-shadow); display: grid; place-items: center; cursor: pointer; pointer-events: auto; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); user-select: none; -webkit-tap-highlight-color: transparent; padding: 0; }
 .tiko-widget__bubble:hover { transform: scale(1.06); }
 .tiko-widget__bubble:active { transform: scale(0.94); }
-.tiko-widget__bubble:focus-visible { outline: 3px solid var(--tk-purple); outline-offset: 3px; }
+.tiko-widget__bubble:focus-visible { outline: 3px solid #713BFF; outline-offset: 3px; }
 .tiko-widget__bubble svg { width: 52px; height: 52px; overflow: visible; }
 
-.tiko-widget__panel {
-  position: absolute;
-  right: 0;
-  bottom: calc(var(--widget-size) + 10px);
-  background: var(--widget-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--widget-border);
-  border-radius: 16px;
-  padding: 14px 16px;
-  width: 240px;
-  color: var(--text);
-  box-shadow: var(--widget-shadow);
-  pointer-events: auto;
-  opacity: 0;
-  transform: translateY(8px) scale(0.95);
-  transform-origin: bottom right;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  visibility: hidden;
-}
-
-.tiko-widget.is-open .tiko-widget__panel {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  visibility: visible;
-}
+.tiko-widget__panel { position: absolute; right: 0; bottom: calc(var(--widget-size) + 10px); background: var(--widget-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--widget-border); border-radius: 16px; padding: 14px 16px; width: 240px; color: var(--text); box-shadow: var(--widget-shadow); pointer-events: auto; opacity: 0; transform: translateY(8px) scale(0.95); transform-origin: bottom right; transition: opacity 0.2s ease, transform 0.2s ease; visibility: hidden; }
+.tiko-widget.is-open .tiko-widget__panel { opacity: 1; transform: translateY(0) scale(1); visibility: visible; }
 
 .tiko-widget__greeting { font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
 .tiko-widget__message { font-size: 14px; line-height: 1.6; margin-bottom: 10px; font-weight: 500; }
-
-.tiko-widget__stats {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 12px;
-}
+.tiko-widget__stats { display: flex; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; }
 .tiko-widget__stat { display: flex; flex-direction: column; gap: 2px; }
 .tiko-widget__stat-label { color: var(--text-muted); font-size: 11px; }
-.tiko-widget__stat-value { font-weight: 700; color: var(--tk-cyan); font-size: 14px; }
-
-.tiko-widget__install {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.tiko-widget__install-btn {
-  background: var(--tk-purple);
-  color: #fff;
-  border: 0;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  margin-left: 6px;
-}
-.tiko-widget__dismiss {
-  background: transparent;
-  color: var(--text-muted);
-  border: 0;
-  font-size: 12px;
-  cursor: pointer;
-  text-decoration: underline;
-}
+.tiko-widget__stat-value { font-weight: 700; color: #34D5FF; font-size: 14px; }
+.tiko-widget__install { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; color: var(--text-muted); }
+.tiko-widget__install-btn { background: #713BFF; color: #fff; border: 0; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; margin-left: 6px; }
+.tiko-widget__dismiss { background: transparent; color: var(--text-muted); border: 0; font-size: 12px; cursor: pointer; text-decoration: underline; }
 .tiko-widget__footer { margin-top: 8px; text-align: left; }
 
-/* ===== Flame animation ===== */
-
-.tiko-flame {
-  animation: tk-float 3.2s ease-in-out infinite;
-  filter: drop-shadow(0 0 5px rgba(255, 48, 77, 0.45))
-          drop-shadow(0 0 5px rgba(22, 139, 255, 0.45));
-}
-
-.tiko-flame .flame-red,
-.tiko-flame .flame-blue,
-.tiko-flame .flame-core,
-.tiko-flame .flame-tail,
-.tiko-flame .tk-ring,
-.tiko-flame .tk-spark {
-  transform-box: fill-box;
-}
-
-.flame-red  { transform-origin: 60% 90%; animation: tk-sway-l 2.4s ease-in-out infinite; }
+/* ===== flame motion ===== */
+.tiko-flame { animation: tk-float 3.2s ease-in-out infinite; filter: drop-shadow(0 0 5px rgba(255, 48, 77, 0.45)) drop-shadow(0 0 5px rgba(22, 139, 255, 0.45)); }
+.tiko-flame .flame-red, .tiko-flame .flame-blue, .tiko-flame .flame-core, .tiko-flame .flame-tail, .tiko-flame .tk-swirl, .tiko-flame .tk-spark { transform-box: fill-box; }
+.flame-red { transform-origin: 60% 90%; animation: tk-sway-l 2.4s ease-in-out infinite; }
 .flame-blue { transform-origin: 40% 90%; animation: tk-sway-r 2.8s ease-in-out infinite; }
 .flame-core { transform-origin: 50% 100%; animation: tk-bob 3s ease-in-out infinite; }
-.flame-tail { transform-origin: 50% 0%;  animation: tk-bob 2.2s ease-in-out infinite; }
-.tk-ring    { transform-origin: 50% 50%; animation: tk-ringpulse 2.6s ease-in-out infinite; }
-.tk-spark   { animation: tk-sparkfloat 2s ease-in-out infinite; }
+.flame-tail { transform-origin: 50% 0%; animation: tk-bob 2.2s ease-in-out infinite; }
+.tk-swirl { transform-origin: 50% 50%; animation: tk-swirl 3.4s ease-in-out infinite; }
+.tk-face { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.75)); }
+.tk-spark { animation: tk-sparkfloat 2s ease-in-out infinite; }
 .tk-spark:nth-child(2) { animation-delay: 0.5s; }
 .tk-spark:nth-child(3) { animation-delay: 1s; }
 .tk-spark:nth-child(4) { animation-delay: 1.5s; }
 
-@keyframes tk-float {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-2px); }
-}
-@keyframes tk-sway-l {
-  0%, 100% { transform: rotate(0deg) scale(1); }
-  50%      { transform: rotate(-2deg) scale(1.03, 0.98); }
-}
-@keyframes tk-sway-r {
-  0%, 100% { transform: rotate(0deg) scale(1); }
-  50%      { transform: rotate(2deg) scale(0.98, 1.03); }
-}
-@keyframes tk-bob {
-  0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.02, 0.98); }
-}
-@keyframes tk-ringpulse {
-  0%, 100% { transform: scale(1); opacity: 0.9; }
-  50%      { transform: scale(1.06); opacity: 0.6; }
-}
-@keyframes tk-sparkfloat {
-  0%, 100% { transform: translateY(0); opacity: 0.9; }
-  50%      { transform: translateY(-3px); opacity: 0.5; }
-}
+@keyframes tk-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes tk-sway-l { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(-2deg) scale(1.03, 0.98); } }
+@keyframes tk-sway-r { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(2deg) scale(0.98, 1.03); } }
+@keyframes tk-bob { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02, 0.98); } }
+@keyframes tk-swirl { 0%, 100% { transform: scaleX(1); opacity: 0.95; } 50% { transform: scaleX(1.05); opacity: 0.7; } }
+@keyframes tk-sparkfloat { 0%, 100% { transform: translateY(0); opacity: 0.9; } 50% { transform: translateY(-3px); opacity: 0.5; } }
 
-/* Streak balance: which side of the flame is winning */
-.tiko-flame.is-strong  .flame-red  { opacity: 1; }
-.tiko-flame.is-strong  .flame-blue { opacity: 0.7; }
-.tiko-flame.is-balanced .flame-red  { opacity: 0.95; }
+.tiko-flame.is-strong .flame-red { opacity: 1; }
+.tiko-flame.is-strong .flame-blue { opacity: 0.7; }
+.tiko-flame.is-balanced .flame-red { opacity: 0.95; }
 .tiko-flame.is-balanced .flame-blue { opacity: 0.95; }
-.tiko-flame.is-weak    .flame-red  { opacity: 0.55; }
-.tiko-flame.is-weak    .flame-blue { opacity: 1; }
+.tiko-flame.is-weak .flame-red { opacity: 0.55; }
+.tiko-flame.is-weak .flame-blue { opacity: 1; }
+.tiko-flame.is-strong { filter: drop-shadow(0 0 7px rgba(255, 48, 77, 0.6)) drop-shadow(0 0 4px rgba(22, 139, 255, 0.3)); }
+.tiko-flame.is-weak { filter: drop-shadow(0 0 4px rgba(255, 48, 77, 0.25)) drop-shadow(0 0 7px rgba(22, 139, 255, 0.6)); }
 
-.tiko-flame.is-strong {
-  filter: drop-shadow(0 0 7px rgba(255, 48, 77, 0.6))
-          drop-shadow(0 0 4px rgba(22, 139, 255, 0.3));
-}
-.tiko-flame.is-weak {
-  filter: drop-shadow(0 0 4px rgba(255, 48, 77, 0.25))
-          drop-shadow(0 0 7px rgba(22, 139, 255, 0.6));
-}
+.tiko-flame[data-mood="excited"] .flame-red, .tiko-flame[data-mood="excited"] .flame-blue { animation-duration: 1.2s; }
+.tiko-flame[data-mood="sleepy"] .flame-red, .tiko-flame[data-mood="sleepy"] .flame-blue, .tiko-flame[data-mood="sleepy"] .flame-core { animation-duration: 4s; }
 
-/* Mood tweaks (kept subtle) */
-.tiko-flame[data-mood="excited"] .flame-red,
-.tiko-flame[data-mood="excited"] .flame-blue { animation-duration: 1.2s; }
-.tiko-flame[data-mood="sleepy"] .flame-red,
-.tiko-flame[data-mood="sleepy"] .flame-blue,
-.tiko-flame[data-mood="sleepy"] .flame-core { animation-duration: 4s; }
-
-/* Urgent shake */
 .tiko-widget.is-urgent .tiko-widget__bubble { animation: widget-shake 0.6s ease-in-out; }
-@keyframes widget-shake {
-  0%, 100% { transform: translateX(0); }
-  25%      { transform: translateX(-3px); }
-  75%      { transform: translateX(3px); }
-}
+@keyframes widget-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 
-/* ===== Settings form ===== */
+/* ===== settings ===== */
 .tiko-widget__settings { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
 .tiko-widget__settings-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .widget-label { display: flex; align-items: center; gap: 6px; color: var(--text); }
-.widget-input {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 6px;
-  color: var(--text);
-  padding: 4px 8px;
-  font-size: 12px;
-}
+.widget-input { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px; color: var(--text); padding: 4px 8px; font-size: 12px; }
 .tiko-widget__settings-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-.widget-note {
-  font-size: 11px;
-  color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.04);
-  padding: 6px 8px;
-  border-radius: 6px;
-}
+.widget-note { font-size: 11px; color: var(--text-muted); background: rgba(255, 255, 255, 0.04); padding: 6px 8px; border-radius: 6px; }
 
-/* ===== Responsive & states ===== */
-@media (max-width: 768px) {
-  .tiko-widget__panel { width: min(240px, calc(100vw - 40px)); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tiko-flame, .flame-red, .flame-blue, .flame-core, .flame-tail, .tk-ring, .tk-spark,
-  .tiko-widget.is-urgent .tiko-widget__bubble { animation: none; }
-}
-
+/* ===== states ===== */
+@media (max-width: 768px) { .tiko-widget__panel { width: min(240px, calc(100vw - 40px)); } }
+@media (prefers-reduced-motion: reduce) { .tiko-flame, .flame-red, .flame-blue, .flame-core, .flame-tail, .tk-swirl, .tk-spark, .tiko-widget.is-urgent .tiko-widget__bubble { animation: none; } }
 .tiko-widget.is-hidden { display: none; }
-
 @media print { .tiko-widget { display: none; } }
