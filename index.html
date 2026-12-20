@@ -870,6 +870,7 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register("/sw.js").catch(function () {});
   });
 }
+</script>
   <!-- Tikochi Flame Widget -->
 <link rel="stylesheet" href="/assets/css/widget.css">
 <script src="/assets/js/features/widget-character.js" defer></script>
@@ -881,7 +882,6 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     if (window.TikoWidget) window.TikoWidget.init();
     if (window.TikoWidgetInstall) window.TikoWidgetInstall.init();
   });
-</script>
 </script>
 </body>
 </html>
