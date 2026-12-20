@@ -1,8 +1,9 @@
 /**
- * TikoChi Flame Widget (consolidated)
+ * TikoChi Flame Widget v6
  *
- * Single entry point: UI, reminders, install prompt, and
- * sidebar-aware positioning. Self-initializes; no page edits needed.
+ * In-page companion bubble plus the phone-side presence the web
+ * platform actually allows: install prompt, app-icon badge with the
+ * remaining count, and local daily reminders. Controls apply live.
  */
 
 const TikoWidget = (() => {
@@ -13,7 +14,7 @@ const TikoWidget = (() => {
   const SENT_KEY = 'pd_widget_notif_last';
   const BUBBLE_ID = 'tikoWidget';
 
-  const defaultPrefs = { enabled: true, installDismissedAt: 0 };
+  const defaultPrefs = { enabled: true, badge: true, installDismissedAt: 0 };
   const defaultNotif = { enabled: false, time: '20:00', onlyIfIncomplete: true };
 
   function readJson(key, fallback) {
@@ -23,7 +24,6 @@ const TikoWidget = (() => {
   function writeJson(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
   }
-
   const loadPrefs = () => readJson(PREF_KEY, defaultPrefs);
   const savePrefs = (p) => writeJson(PREF_KEY, p);
   const loadNotif = () => readJson(NOTIF_KEY, defaultNotif);
@@ -106,6 +106,17 @@ const TikoWidget = (() => {
     return pool[Math.floor(Math.random() * pool.length)].replace('%n', toFa(d.remaining));
   }
 
+  /* ---------- app-icon badge (phone home screen) ---------- */
+
+  async function syncBadge() {
+    const p = loadPrefs();
+    const d = getData();
+    try {
+      if (p.badge && d.remaining > 0 && 'setAppBadge' in navigator) await navigator.setAppBadge(d.remaining);
+      else if ('clearAppBadge' in navigator) await navigator.clearAppBadge();
+    } catch {}
+  }
+
   /* ---------- notifications ---------- */
 
   function diagnoseNotif() {
@@ -170,7 +181,7 @@ const TikoWidget = (() => {
   let timerId = null;
   function startScheduler() {
     stopScheduler();
-    timerId = setInterval(() => checkAndNotify(false), 60000);
+    timerId = setInterval(() => { checkAndNotify(false); syncBadge(); }, 60000);
     checkAndNotify(false);
   }
   function stopScheduler() { if (timerId) clearInterval(timerId); timerId = null; }
@@ -178,20 +189,15 @@ const TikoWidget = (() => {
   /* ---------- install ---------- */
 
   let deferredPrompt = null;
-
-  function shouldOfferInstall() {
-    const p = loadPrefs();
-    if (p.installDismissedAt && Date.now() - p.installDismissedAt < 14 * 86400000) return false;
-    if (window.matchMedia('(display-mode: standalone)').matches) return false;
-    return 'serviceWorker' in navigator;
-  }
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
   async function runInstall() {
-    if (window.matchMedia('(display-mode: standalone)').matches) return;
+    if (isStandalone()) return;
     if (deferredPrompt) {
       deferredPrompt.prompt();
       await deferredPrompt.userChoice;
       deferredPrompt = null;
+      render();
       return;
     }
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -214,43 +220,55 @@ const TikoWidget = (() => {
       const r = sb.getBoundingClientRect();
       visible = r.width > 0 && r.left < window.innerWidth && r.right > 0;
     }
-    if (visible) { root.style.left = '24px'; root.style.right = 'auto'; }
+    root.classList.toggle('is-left', visible);
+    if (visible) { root.style.left = ''; root.style.right = 'auto'; }
     else { root.style.left = ''; root.style.right = ''; }
+    const panel = root.querySelector('.tiko-widget__panel');
+    if (panel) panel.style.maxWidth = Math.max(180, Math.min(250, window.innerWidth - 32)) + 'px';
   }
 
   /* ---------- ui ---------- */
 
-  let bubble = null, panel = null, isOpen = false, settingsMode = false;
+  let bubble = null, isOpen = false;
 
   function ensureRoot() {
     if (root) return root;
     root = document.createElement('div');
     root.id = BUBBLE_ID;
-    root.className = 'tiko-widget is-collapsed';
+    root.className = 'tiko-widget';
     root.setAttribute('aria-label', 'ویجت تیکو');
     document.body.appendChild(root);
     return root;
   }
 
-  function settingsFormHtml() {
-    const p = loadNotif();
-    const d = diagnoseNotif();
-    const canToggle = d.ok && d.permission !== 'denied';
+  function phoneSectionHtml(d) {
+    const p = loadPrefs();
+    const n = loadNotif();
+    const diag = diagnoseNotif();
+    const canRemind = diag.ok && diag.permission !== 'denied';
+    const badgeSupported = 'setAppBadge' in navigator;
+
     let note = '';
-    if (d.reason === 'no-api') note = '<div class="widget-note">این مرورگر اعلان را پشتیبانی نمی‌کند.</div>';
-    else if (d.reason === 'not-secure') note = '<div class="widget-note">اعلان فقط روی آدرس اینترنتی امن کار می‌کند، نه فایل محلی.</div>';
-    else if (d.ok && d.permission === 'denied') note = '<div class="widget-note">دسترسی اعلان بسته شده. از تنظیمات مرورگر بازش کن.</div>';
-    return '<div class="tiko-widget__settings">' +
-      '<div class="tiko-widget__settings-row"><label class="widget-label">' +
-      '<input type="checkbox" id="widgetNotifToggle" ' + (p.enabled ? 'checked' : '') + (canToggle ? '' : ' disabled') + '> یادآوری روزانه</label></div>' +
-      '<div class="tiko-widget__settings-row"><label class="widget-label">ساعت یادآوری</label>' +
-      '<input type="time" id="widgetNotifTime" class="widget-input" value="' + (p.time || '20:00') + '" dir="ltr"></div>' +
-      '<div class="tiko-widget__settings-row"><label class="widget-label">' +
-      '<input type="checkbox" id="widgetNotifOnly" ' + (p.onlyIfIncomplete ? 'checked' : '') + '> فقط اگر کارها تمام نشده بود</label></div>' +
-      note +
-      '<div class="tiko-widget__settings-actions">' +
-      '<button class="tiko-widget__install-btn" id="widgetSaveSettings">ذخیره</button>' +
-      '<button class="tiko-widget__dismiss" id="widgetBackToMain">بازگشت</button></div></div>';
+    if (!badgeSupported && !canRemind) note = 'این مرورگر نشان آیکون و اعلان را پشتیبانی نمی‌کند.';
+    else if (!badgeSupported) note = 'نشانِ تعداد روی آیکون در این مرورگر نیست؛ یادآوری کار می‌کند.';
+    else if (diag.reason === 'not-secure') note = 'اعلان فقط روی آدرس اینترنتی امن کار می‌کند، نه فایل محلی.';
+    else if (diag.ok && diag.permission === 'denied') note = 'دسترسی اعلان بسته شده؛ از تنظیمات مرورگر بازش کن.';
+    else note = 'وب ویجتِ واقعیِ صفحه اصلی نمی‌سازد؛ نزدیک‌ترینش همین نشانِ تعداد روی آیکون برنامه و یادآوری است.';
+
+    const installRow = isStandalone()
+      ? '<div class="tiko-widget__installed">روی دستگاه نصب شده ✓</div>'
+      : '<button class="tiko-widget__install-btn" data-widget-action="install">نصب روی گوشی 📲</button>' +
+        (p.installDismissedAt ? '' : '<button class="tiko-widget__dismiss" data-widget-action="dismiss-install">بعداً</button>');
+
+    return '<div class="tiko-widget__phone">' +
+      '<div class="tiko-widget__phone-title">روی گوشیِ تو</div>' +
+      installRow +
+      '<div class="tiko-widget__row"><label><input type="checkbox" id="widgetBadgeToggle" ' + (p.badge ? 'checked' : '') + (badgeSupported ? '' : ' disabled') + '> نشانِ تعداد روی آیکون</label></div>' +
+      '<div class="tiko-widget__row"><label><input type="checkbox" id="widgetRemindToggle" ' + (n.enabled ? 'checked' : '') + (canRemind ? '' : ' disabled') + '> یادآوری روزانه</label>' +
+      '<input type="time" class="tiko-widget__time" id="widgetRemindTime" value="' + (n.time || '20:00') + '" dir="ltr" ' + (n.enabled && canRemind ? '' : 'disabled') + ' aria-label="ساعت یادآوری"></div>' +
+      '<div class="tiko-widget__row"><label><input type="checkbox" id="widgetRemindOnly" ' + (n.onlyIfIncomplete ? 'checked' : '') + '> فقط اگر کارها مانده بود</label></div>' +
+      '<p class="widget-note">' + note + '</p>' +
+      '</div>';
   }
 
   function render() {
@@ -265,74 +283,70 @@ const TikoWidget = (() => {
 
     const svg = window.TikoFlame ? window.TikoFlame.render(d) : '<span style="font-size:32px">🔥</span>';
 
-    const installRow = shouldOfferInstall()
-      ? '<div class="tiko-widget__install"><div style="margin-bottom:6px">بیام روی گوشیت؟ همیشه جلو چشمت باشم.</div>' +
-        '<button class="tiko-widget__install-btn" data-widget-action="install">نصب کن</button>' +
-        '<button class="tiko-widget__dismiss" data-widget-action="dismiss-install">بعداً</button></div>'
-      : '';
-
-    const body = settingsMode ? settingsFormHtml()
-      : '<div class="tiko-widget__greeting">' + greeting() + '</div>' +
+    root.innerHTML =
+      '<div class="tiko-widget__panel" id="' + BUBBLE_ID + '-panel" role="region" aria-label="وضعیت امروز">' +
+        '<div class="tiko-widget__greeting">' + greeting() + '</div>' +
         '<div class="tiko-widget__message">' + pickMessage(d) + '</div>' +
         '<div class="tiko-widget__stats">' +
-        '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">استریک</span><span class="tiko-widget__stat-value">' + toFa(d.currentStreak) + '🔥</span></div>' +
-        '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">بهترین</span><span class="tiko-widget__stat-value">' + toFa(d.bestStreak) + '</span></div>' +
-        '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">مانده</span><span class="tiko-widget__stat-value">' + toFa(d.remaining) + '/' + toFa(d.total) + '</span></div>' +
-        '</div>' + installRow +
-        '<div class="tiko-widget__footer"><button class="tiko-widget__dismiss" data-widget-action="open-settings">تنظیمات</button></div>';
-
-    root.innerHTML = '<div class="tiko-widget__panel" id="' + BUBBLE_ID + '-panel" role="region" aria-label="وضعیت امروز">' + body + '</div>' +
-      '<button class="tiko-widget__bubble" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-controls="' + BUBBLE_ID + '-panel">' + svg + '</button>';
+          '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">استریک</span><span class="tiko-widget__stat-value">' + toFa(d.currentStreak) + '🔥</span></div>' +
+          '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">بهترین</span><span class="tiko-widget__stat-value">' + toFa(d.bestStreak) + '</span></div>' +
+          '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">مانده</span><span class="tiko-widget__stat-value">' + toFa(d.remaining) + '/' + toFa(d.total) + '</span></div>' +
+        '</div>' +
+        phoneSectionHtml(d) +
+      '</div>' +
+      '<button class="tiko-widget__bubble" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-controls="' + BUBBLE_ID + '-panel" aria-label="باز کردن ویجت تیکو">' + svg + '</button>';
 
     bubble = root.querySelector('.tiko-widget__bubble');
-    panel = root.querySelector('.tiko-widget__panel');
     bubble.addEventListener('click', toggle);
     root.addEventListener('click', onRootClick);
-    if (settingsMode) bindSettings();
+    root.addEventListener('change', onRootChange);
+    syncBadge();
   }
 
   function toggle() {
     isOpen = !isOpen;
-    if (!isOpen) settingsMode = false;
     root.classList.toggle('is-open', isOpen);
-    root.classList.toggle('is-collapsed', !isOpen);
-    if (isOpen) render();
-    else bubble.setAttribute('aria-expanded', 'false');
+    bubble.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    if (isOpen) applyPosition();
   }
 
   function onRootClick(e) {
     const a = e.target.dataset ? e.target.dataset.widgetAction : null;
-    if (a === 'install') { runInstall(); const w = e.target.closest('.tiko-widget__install'); if (w) w.remove(); }
+    if (a === 'install') runInstall();
     else if (a === 'dismiss-install') {
       const p = loadPrefs(); p.installDismissedAt = Date.now(); savePrefs(p);
-      const w = e.target.closest('.tiko-widget__install'); if (w) w.remove();
+      const w = e.target.closest('.tiko-widget__row, .tiko-widget__phone');
+      const btn = e.target;
+      if (btn) btn.remove();
     }
-    else if (a === 'open-settings') { settingsMode = true; render(); }
   }
 
-  async function bindSettings() {
-    const save = root.querySelector('#widgetSaveSettings');
-    const back = root.querySelector('#widgetBackToMain');
-    if (back) back.addEventListener('click', () => { settingsMode = false; render(); });
-    if (!save) return;
-    save.addEventListener('click', async () => {
-      const t = root.querySelector('#widgetNotifToggle');
-      const time = root.querySelector('#widgetNotifTime');
-      const only = root.querySelector('#widgetNotifOnly');
-      const next = { enabled: !!(t && t.checked), time: time ? time.value : '20:00', onlyIfIncomplete: !!(only && only.checked) };
-      if (next.enabled) {
+  async function onRootChange(e) {
+    const id = e.target.id;
+    if (id === 'widgetBadgeToggle') {
+      const p = loadPrefs(); p.badge = !!e.target.checked; savePrefs(p);
+      syncBadge();
+    } else if (id === 'widgetRemindToggle') {
+      const n = loadNotif();
+      n.enabled = !!e.target.checked;
+      if (n.enabled) {
         const perm = await requestNotifPermission();
-        if (perm === 'granted') { saveNotif(next); startScheduler(); }
-        else { next.enabled = false; saveNotif(next); stopScheduler(); }
-      } else { saveNotif(next); stopScheduler(); }
-      settingsMode = false;
+        if (perm !== 'granted') n.enabled = false;
+      }
+      saveNotif(n);
+      if (n.enabled) startScheduler(); else stopScheduler();
       render();
-    });
+    } else if (id === 'widgetRemindTime') {
+      const n = loadNotif(); n.time = e.target.value || '20:00'; saveNotif(n);
+      if (n.enabled) startScheduler();
+    } else if (id === 'widgetRemindOnly') {
+      const n = loadNotif(); n.onlyIfIncomplete = !!e.target.checked; saveNotif(n);
+    }
   }
 
   function hide() { if (root) root.classList.add('is-hidden'); }
   function enable() { const p = loadPrefs(); p.enabled = true; savePrefs(p); render(); }
-  function disable() { const p = loadPrefs(); p.enabled = false; savePrefs(p); hide(); }
+  function disable() { const p = loadPrefs(); p.enabled = false; savePrefs(p); hide(); syncBadge(); }
   const isEnabled = () => loadPrefs().enabled !== false;
 
   /* ---------- boot ---------- */
@@ -341,15 +355,16 @@ const TikoWidget = (() => {
 
   function init() {
     render();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
-    window.addEventListener('storage', (e) => { if (e.key && e.key.indexOf('pd_') === 0) render(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); syncBadge(); } });
+    window.addEventListener('storage', (e) => { if (e.key && e.key.indexOf('pd_') === 0) { render(); syncBadge(); } });
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(applyPosition, 150);
     });
-    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
-    window.addEventListener('appinstalled', () => { deferredPrompt = null; });
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; render(); });
+    window.addEventListener('appinstalled', () => { deferredPrompt = null; render(); syncBadge(); });
     if (loadNotif().enabled) startScheduler();
+    syncBadge();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
