@@ -1,10 +1,8 @@
 /**
- * TikoChi Flame Character (v3)
+ * TikoChi Flame Character (v4)
  *
- * Dual-tone flame mascot built from a reusable teardrop shape.
- * Red side = left, blue side = right, dark core with white eyes,
- * glow + ground ring + floating sparks.
- * Streak state shifts the red/blue balance and glow intensity.
+ * Rounded dark core (no carrot silhouette), flames wrapping the
+ * bottom of the core, inner bright tongues for depth.
  */
 
 const TikoFlame = (() => {
@@ -37,23 +35,22 @@ const TikoFlame = (() => {
     const stroke = 'stroke="#ffffff" stroke-width="2.4" fill="none" stroke-linecap="round"';
 
     if (mood === 'excited') {
-      return '<path d="M38 53 Q42 48 46 53" ' + stroke + '/>' +
-             '<path d="M50 53 Q54 48 58 53" ' + stroke + '/>';
+      return '<path d="M38 51 Q42 46 46 51" ' + stroke + '/>' +
+             '<path d="M50 51 Q54 46 58 51" ' + stroke + '/>';
     }
     if (mood === 'sleepy') {
-      return '<path d="M38 52 Q42 56 46 52" ' + stroke + '/>' +
-             '<path d="M50 52 Q54 56 58 52" ' + stroke + '/>' +
-             '<path d="M66 34 h5 l-5 5 h5" stroke="#34D5FF" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+      return '<path d="M38 50 Q42 54 46 50" ' + stroke + '/>' +
+             '<path d="M50 50 Q54 54 58 50" ' + stroke + '/>' +
+             '<path d="M66 32 h5 l-5 5 h5" stroke="#34D5FF" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
     }
     if (mood === 'worried') {
-      return '<use href="#tk-eye" transform="translate(42 53) rotate(-10) scale(0.8)" ' + white + '/>' +
-             '<use href="#tk-eye" transform="translate(54 53) rotate(10) scale(0.8)" ' + white + '/>' +
-             '<path d="M38 46 L45 48" ' + stroke + '/>' +
-             '<path d="M58 46 L51 48" ' + stroke + '/>';
+      return '<use href="#tk-eye" transform="translate(42 51) rotate(-10) scale(0.8)" ' + white + '/>' +
+             '<use href="#tk-eye" transform="translate(54 51) rotate(10) scale(0.8)" ' + white + '/>' +
+             '<path d="M38 44 L45 46" ' + stroke + '/>' +
+             '<path d="M58 44 L51 46" ' + stroke + '/>';
     }
-    // calm + proud
-    return '<use href="#tk-eye" transform="translate(42 52) rotate(-12)" ' + white + '/>' +
-           '<use href="#tk-eye" transform="translate(54 52) rotate(12)" ' + white + '/>';
+    return '<use href="#tk-eye" transform="translate(42 50) rotate(-12)" ' + white + '/>' +
+           '<use href="#tk-eye" transform="translate(54 50) rotate(12)" ' + white + '/>';
   }
 
   function render(s) {
@@ -92,24 +89,29 @@ const TikoFlame = (() => {
         '</linearGradient>' +
       '</defs>' +
 
-      '<ellipse class="tk-ring" cx="48" cy="88" rx="20" ry="5" fill="none" stroke="url(#tk-ring)" stroke-width="2.5"/>' +
+      '<ellipse class="tk-ring" cx="48" cy="86" rx="19" ry="4.5" fill="none" stroke="url(#tk-ring)" stroke-width="2.5"/>' +
 
       '<g class="flame-red">' +
-        '<use href="#tk-drop" transform="translate(40 42) rotate(-16) scale(1.25)" fill="url(#tk-red)"/>' +
-        '<use href="#tk-drop" transform="translate(30 54) rotate(-34) scale(0.85)" fill="url(#tk-red)"/>' +
-        '<use href="#tk-drop" transform="translate(34 30) rotate(-8) scale(0.7)" fill="url(#tk-red2)"/>' +
-        '<use href="#tk-drop" transform="translate(44 22) rotate(-6) scale(0.8)" fill="url(#tk-red)"/>' +
+        '<use href="#tk-drop" transform="translate(41 30) rotate(-14) scale(1.05)" fill="url(#tk-red)"/>' +
+        '<use href="#tk-drop" transform="translate(30 44) rotate(-32) scale(0.8)" fill="url(#tk-red)"/>' +
+        '<use href="#tk-drop" transform="translate(38 40) rotate(-8) scale(0.5)" fill="url(#tk-red2)"/>' +
+        '<use href="#tk-drop" transform="translate(31 60) rotate(-140) scale(0.55)" fill="url(#tk-red)"/>' +
       '</g>' +
 
       '<g class="flame-blue">' +
-        '<use href="#tk-drop" transform="translate(56 42) rotate(16) scale(1.25)" fill="url(#tk-blue)"/>' +
-        '<use href="#tk-drop" transform="translate(66 54) rotate(34) scale(0.85)" fill="url(#tk-blue)"/>' +
-        '<use href="#tk-drop" transform="translate(62 30) rotate(8) scale(0.7)" fill="url(#tk-blue2)"/>' +
-        '<use href="#tk-drop" transform="translate(52 20) rotate(6) scale(0.9)" fill="url(#tk-blue)"/>' +
+        '<use href="#tk-drop" transform="translate(55 28) rotate(12) scale(1.15)" fill="url(#tk-blue)"/>' +
+        '<use href="#tk-drop" transform="translate(66 44) rotate(32) scale(0.8)" fill="url(#tk-blue)"/>' +
+        '<use href="#tk-drop" transform="translate(58 40) rotate(8) scale(0.5)" fill="url(#tk-blue2)"/>' +
+        '<use href="#tk-drop" transform="translate(65 60) rotate(140) scale(0.55)" fill="url(#tk-blue)"/>' +
       '</g>' +
 
       '<g class="flame-core">' +
-        '<use href="#tk-drop" transform="translate(48 56) rotate(180) scale(1.15)" fill="#090719"/>' +
+        '<path d="M48 32 C57 38 63 46 62 55 C61 65 54 71 48 74 C42 71 35 65 34 55 C33 46 39 38 48 32 Z" fill="#090719"/>' +
+      '</g>' +
+
+      '<g class="flame-tail">' +
+        '<use href="#tk-drop" transform="translate(45 70) rotate(186) scale(0.5)" fill="url(#tk-red)"/>' +
+        '<use href="#tk-drop" transform="translate(51 70) rotate(174) scale(0.5)" fill="url(#tk-blue)"/>' +
       '</g>' +
 
       '<g class="tk-face">' + eyesGroup(mood) + '</g>' +
