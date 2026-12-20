@@ -13,16 +13,32 @@
   --tk-core: #090719;
 }
 
-/* Container is a fixed-size box pinned to the physical bottom-right,
-   so RTL direction can never shift the bubble toward the center. */
+/* Mobile first: sidebar is hidden, so the right corner is free
+   (the plus button lives on the left in RTL). */
 .tiko-widget {
   position: fixed;
-  bottom: 96px;
-  right: 18px;
+  bottom: 128px;
+  right: 14px;
+  left: auto;
   width: var(--widget-size);
   height: var(--widget-size);
   z-index: 900;
   pointer-events: none;
+}
+
+/* Desktop: the sidebar owns the right edge, so mirror the bubble
+   to the physical left to stop it covering the theme/tools buttons. */
+@media (min-width: 900px) {
+  .tiko-widget {
+    right: auto;
+    left: 24px;
+    bottom: 28px;
+  }
+  .tiko-widget__panel {
+    right: auto;
+    left: 0;
+    transform-origin: bottom left;
+  }
 }
 
 .tiko-widget__bubble {
@@ -133,6 +149,7 @@
 .tiko-flame .flame-red,
 .tiko-flame .flame-blue,
 .tiko-flame .flame-core,
+.tiko-flame .flame-tail,
 .tiko-flame .tk-ring,
 .tiko-flame .tk-spark {
   transform-box: fill-box;
@@ -141,6 +158,7 @@
 .flame-red  { transform-origin: 60% 90%; animation: tk-sway-l 2.4s ease-in-out infinite; }
 .flame-blue { transform-origin: 40% 90%; animation: tk-sway-r 2.8s ease-in-out infinite; }
 .flame-core { transform-origin: 50% 100%; animation: tk-bob 3s ease-in-out infinite; }
+.flame-tail { transform-origin: 50% 0%;  animation: tk-bob 2.2s ease-in-out infinite; }
 .tk-ring    { transform-origin: 50% 50%; animation: tk-ringpulse 2.6s ease-in-out infinite; }
 .tk-spark   { animation: tk-sparkfloat 2s ease-in-out infinite; }
 .tk-spark:nth-child(2) { animation-delay: 0.5s; }
@@ -227,12 +245,11 @@
 
 /* ===== Responsive & states ===== */
 @media (max-width: 768px) {
-  .tiko-widget { bottom: 128px; right: 14px; }
   .tiko-widget__panel { width: min(240px, calc(100vw - 40px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tiko-flame, .flame-red, .flame-blue, .flame-core, .tk-ring, .tk-spark,
+  .tiko-flame, .flame-red, .flame-blue, .flame-core, .flame-tail, .tk-ring, .tk-spark,
   .tiko-widget.is-urgent .tiko-widget__bubble { animation: none; }
 }
 
