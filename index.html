@@ -870,6 +870,18 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register("/sw.js").catch(function () {});
   });
 }
+  <!-- Tikochi Flame Widget -->
+<link rel="stylesheet" href="/assets/css/widget.css">
+<script src="/assets/js/features/widget-character.js" defer></script>
+<script src="/assets/js/features/widget-notifications.js" defer></script>
+<script src="/assets/js/features/widget.js" defer></script>
+<script src="/assets/js/features/widget-install.js" defer></script>
+<script>
+  window.addEventListener('load', function () {
+    if (window.TikoWidget) window.TikoWidget.init();
+    if (window.TikoWidgetInstall) window.TikoWidgetInstall.init();
+  });
+</script>
 </script>
 </body>
 </html>
