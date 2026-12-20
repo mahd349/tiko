@@ -1,5 +1,5 @@
 /**
- * TikoChi Flame Widget v7
+ * TikoChi Flame Widget v8
  *
  * Desktop: docks into the empty sidebar gap above the footer divider.
  * Mobile: floats above the bottom nav. Panel placement is computed
@@ -272,6 +272,9 @@ const TikoWidget = (() => {
     root.className = 'tiko-widget';
     root.setAttribute('aria-label', 'ویجت تیکو');
     document.body.appendChild(root);
+    /* Delegated once: innerHTML rebuilds must not stack listeners. */
+    root.addEventListener('click', onRootClick);
+    root.addEventListener('change', onRootChange);
     return root;
   }
 
@@ -282,12 +285,11 @@ const TikoWidget = (() => {
     const canRemind = diag.ok && diag.permission !== 'denied';
     const badgeSupported = 'setAppBadge' in navigator;
 
-    let note;
+    let note = '';
     if (!badgeSupported && !canRemind) note = 'این مرورگر نشان آیکون و اعلان را پشتیبانی نمی‌کند.';
     else if (!badgeSupported) note = 'نشانِ تعداد روی آیکون در این مرورگر نیست؛ یادآوری کار می‌کند.';
     else if (diag.reason === 'not-secure') note = 'اعلان فقط روی آدرس اینترنتی امن کار می‌کند، نه فایل محلی.';
     else if (diag.ok && diag.permission === 'denied') note = 'دسترسی اعلان بسته شده؛ از تنظیمات مرورگر بازش کن.';
-    else note = 'وب ویجتِ واقعیِ صفحه اصلی نمی‌سازد؛ نزدیک‌ترینش همین نشانِ تعداد روی آیکون برنامه و یادآوری است.';
 
     const installRow = isStandalone()
       ? '<div class="tiko-widget__installed">روی دستگاه نصب شده ✓</div>'
@@ -301,7 +303,7 @@ const TikoWidget = (() => {
       '<div class="tiko-widget__row"><label><input type="checkbox" id="widgetRemindToggle" ' + (n.enabled ? 'checked' : '') + (canRemind ? '' : ' disabled') + '> یادآوری روزانه</label>' +
       '<input type="time" class="tiko-widget__time" id="widgetRemindTime" value="' + (n.time || '20:00') + '" dir="ltr" ' + (n.enabled && canRemind ? '' : 'disabled') + ' aria-label="ساعت یادآوری"></div>' +
       '<div class="tiko-widget__row"><label><input type="checkbox" id="widgetRemindOnly" ' + (n.onlyIfIncomplete ? 'checked' : '') + '> فقط اگر کارها مانده بود</label></div>' +
-      '<p class="widget-note">' + note + '</p>' +
+      (note ? '<p class="widget-note">' + note + '</p>' : '') +
       '</div>';
   }
 
@@ -313,7 +315,6 @@ const TikoWidget = (() => {
     root = ensureRoot();
     root.classList.toggle('is-urgent', urgent);
     root.classList.remove('is-hidden');
-    applyPosition();
 
     const svg = window.TikoFlame ? window.TikoFlame.render(d) : '<span style="font-size:32px">🔥</span>';
 
@@ -332,8 +333,6 @@ const TikoWidget = (() => {
 
     bubble = root.querySelector('.tiko-widget__bubble');
     bubble.addEventListener('click', toggle);
-    root.addEventListener('click', onRootClick);
-    root.addEventListener('change', onRootChange);
     applyPosition();
     syncBadge();
   }
