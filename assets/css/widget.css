@@ -1,161 +1,148 @@
-/* ===== TikoChi Flame Widget v6 ===== */
-:root {
-  --widget-size: 64px;
-  --widget-bg: rgba(9, 7, 25, 0.94);
-  --widget-border: rgba(113, 59, 255, 0.35);
-  --widget-shadow: 0 8px 32px rgba(113, 59, 255, 0.25);
-  --tk-red: #FF304D;
-  --tk-orange: #FF6038;
-  --tk-blue: #168BFF;
-  --tk-cyan: #34D5FF;
-  --tk-purple: #713BFF;
+/* ===== TikoChi Flame Widget v9 ===== */
+.tiko-widget{
+  --w-size:62px; --w-mini-w:88px; --w-mini-h:40px; --w-panel-w:272px;
+  --w-bg:color-mix(in srgb, var(--popover, #0a0f1e) 92%, transparent);
+  --w-line:var(--border-strong, rgba(148,163,184,.28));
+  --w-accent:var(--accent, #8b5cf6);
+  --w-text:var(--text, #f8fafc);
+  --w-muted:var(--text-3, #73809a);
+  position:fixed; left:0; top:0; width:var(--w-size); height:var(--w-size);
+  z-index:136; pointer-events:none; opacity:.84; contain:layout style;
+  transition:opacity .25s var(--ease, ease), width .25s var(--ease, ease), height .25s var(--ease, ease);
+}
+.tiko-widget:hover,.tiko-widget:focus-within,.tiko-widget.is-open{opacity:1}
+.tiko-widget.is-hidden{display:none !important}
+.tiko-widget.is-dragging{transition:none;opacity:1}
+.tiko-widget.is-snoozed{opacity:.42}
+.tiko-widget.is-mini{width:var(--w-mini-w);height:var(--w-mini-h)}
+
+.tiko-widget__bubble{
+  position:absolute; inset:0; width:100%; height:100%; padding:0;
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  border-radius:999px; border:1px solid var(--w-line); background:var(--w-bg);
+  box-shadow:0 10px 30px rgba(2,6,18,.35);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  color:var(--w-text); cursor:grab; pointer-events:auto; overflow:hidden;
+  touch-action:none; -webkit-tap-highlight-color:transparent; user-select:none;
+  transition:border-color .2s var(--ease, ease), box-shadow .2s var(--ease, ease);
+}
+.tiko-widget__bubble:hover{border-color:var(--w-accent)}
+.tiko-widget__bubble:focus-visible{outline:3px solid var(--w-accent);outline-offset:3px}
+.tiko-widget.is-dragging .tiko-widget__bubble{cursor:grabbing}
+.tiko-widget__char{width:50px;height:50px;display:grid;place-items:center;flex:0 0 auto;transition:width .25s var(--ease, ease),height .25s var(--ease, ease)}
+.tiko-widget__char svg{width:100%;height:100%;overflow:visible}
+.tiko-widget.is-mini .tiko-widget__char{width:30px;height:30px}
+.tiko-widget__mini-count{display:none;font-size:13px;font-weight:900;color:var(--w-text);font-variant-numeric:tabular-nums}
+.tiko-widget.is-mini .tiko-widget__mini-count{display:block}
+.tiko-widget__ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.95}
+.tiko-widget.is-mini .tiko-widget__ring{display:none}
+.tiko-widget__badge{
+  position:absolute; inset-block-start:1px; inset-inline-end:1px; min-width:19px; height:19px; padding:0 5px;
+  border-radius:999px; background:var(--w-accent); color:#fff; font-size:11px; font-weight:900;
+  display:grid; place-items:center; box-shadow:0 2px 8px rgba(0,0,0,.35);
+}
+.tiko-widget__badge[hidden]{display:none}
+.tiko-widget.is-mini .tiko-widget__badge{display:none}
+.tiko-widget.is-alldone .tiko-widget__bubble{border-color:rgba(34,197,94,.55)}
+.tiko-widget.is-urgent .tiko-widget__bubble{animation:tkw-pulse 2.6s ease-in-out infinite}
+@keyframes tkw-pulse{
+  0%,100%{box-shadow:0 10px 30px rgba(2,6,18,.35),0 0 0 0 rgba(239,68,68,0)}
+  50%{box-shadow:0 10px 30px rgba(2,6,18,.35),0 0 0 7px rgba(239,68,68,.13)}
 }
 
-.tiko-widget {
-  position: fixed;
-  bottom: 128px;
-  right: 14px;
-  left: auto;
-  width: var(--widget-size);
-  height: var(--widget-size);
-  z-index: 900;
-  pointer-events: none;
-  box-sizing: border-box;
+.tiko-widget__peek{
+  position:absolute; inset-block-end:calc(100% + 10px); inset-inline-end:0;
+  width:max-content; max-width:min(232px,72vw); padding:9px 12px; border-radius:14px;
+  background:var(--w-bg); border:1px solid var(--w-line); color:var(--w-text);
+  font-size:12.5px; font-weight:700; line-height:1.75; text-align:start;
+  box-shadow:0 12px 30px rgba(2,6,18,.35); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  opacity:0; visibility:hidden; transform:translateY(6px); pointer-events:none;
+  transition:opacity .22s var(--ease, ease), transform .22s var(--ease, ease);
 }
-.tiko-widget.is-left { right: auto; left: 24px; bottom: 28px; }
+.tiko-widget.is-peek .tiko-widget__peek{opacity:1;visibility:visible;transform:none}
+.tiko-widget.is-open .tiko-widget__peek{opacity:0;visibility:hidden}
+.tiko-widget.is-side-left .tiko-widget__peek{inset-inline-end:auto;inset-inline-start:0}
+.tiko-widget.is-below .tiko-widget__peek{inset-block-end:auto;inset-block-start:calc(100% + 10px)}
 
-.tiko-widget__bubble {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: var(--widget-size);
-  height: var(--widget-size);
-  border-radius: 50%;
-  background: var(--widget-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 2px solid var(--widget-border);
-  box-shadow: var(--widget-shadow);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  padding: 0;
-  box-sizing: border-box;
+.tiko-widget__panel{
+  position:absolute; inset-block-end:calc(100% + 10px); inset-inline-end:0;
+  width:var(--w-panel-w); max-width:min(300px,88vw); max-height:min(66vh,470px); overflow-y:auto;
+  overscroll-behavior:contain; padding:14px; border-radius:18px;
+  background:var(--w-bg); border:1px solid var(--w-line); color:var(--w-text);
+  box-shadow:0 18px 50px rgba(2,6,18,.45); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  pointer-events:auto; opacity:0; visibility:hidden; transform:translateY(8px) scale(.97); transform-origin:bottom right;
+  transition:opacity .2s var(--ease, ease), transform .2s var(--ease, ease);
+  scrollbar-width:thin; text-align:start;
 }
-.tiko-widget__bubble:hover { transform: scale(1.06); }
-.tiko-widget__bubble:active { transform: scale(0.94); }
-.tiko-widget__bubble:focus-visible { outline: 3px solid var(--tk-purple); outline-offset: 3px; }
-.tiko-widget__bubble svg { width: 52px; height: 52px; overflow: visible; }
+.tiko-widget.is-open .tiko-widget__panel{opacity:1;visibility:visible;transform:none}
+.tiko-widget.is-side-left .tiko-widget__panel{inset-inline-end:auto;inset-inline-start:0;transform-origin:bottom left}
+.tiko-widget.is-below .tiko-widget__panel{inset-block-end:auto;inset-block-start:calc(100% + 10px);transform-origin:top right}
+.tiko-widget.is-below.is-side-left .tiko-widget__panel{transform-origin:top left}
+.tiko-widget.is-side .tiko-widget__panel{inset-block-end:0;inset-block-start:auto;inset-inline-end:calc(100% + 10px);inset-inline-start:auto;transform-origin:bottom right}
+.tiko-widget.is-side.is-side-left .tiko-widget__panel{inset-inline-end:auto;inset-inline-start:calc(100% + 10px);transform-origin:bottom left}
 
-/* Panel side follows the root class, never a guessed breakpoint. */
-.tiko-widget__panel {
-  position: absolute;
-  right: 0;
-  left: auto;
-  bottom: calc(var(--widget-size) + 10px);
-  width: 250px;
-  max-width: calc(100vw - 32px);
-  max-height: min(72vh, 440px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--widget-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--widget-border);
-  border-radius: 16px;
-  padding: 14px 16px;
-  color: var(--text);
-  box-shadow: var(--widget-shadow);
-  pointer-events: auto;
-  opacity: 0;
-  transform: translateY(8px) scale(0.95);
-  transform-origin: bottom right;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  visibility: hidden;
-  box-sizing: border-box;
-  scrollbar-width: thin;
-  scrollbar-color: var(--tk-purple) rgba(255, 255, 255, 0.06);
-}
-.tiko-widget.is-left .tiko-widget__panel {
-  right: auto;
-  left: 0;
-  transform-origin: bottom left;
-}
-.tiko-widget.is-open .tiko-widget__panel {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  visibility: visible;
-}
-.tiko-widget__panel::-webkit-scrollbar { width: 8px; }
-.tiko-widget__panel::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.06); border-radius: 8px; }
-.tiko-widget__panel::-webkit-scrollbar-thumb { background: var(--tk-purple); border-radius: 8px; }
-.tiko-widget__panel::-webkit-scrollbar-thumb:hover { background: var(--tk-cyan); }
+.tiko-widget__head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.tiko-widget__greeting{font-size:12px;font-weight:800;color:var(--w-muted)}
+.tiko-widget__close{width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--w-muted);font-size:14px;cursor:pointer;pointer-events:auto}
+.tiko-widget__close:hover{background:rgba(148,163,184,.16);color:var(--w-text)}
+.tiko-widget__message{font-size:13.5px;font-weight:700;line-height:1.9;margin-bottom:10px;overflow-wrap:anywhere}
+.tiko-widget__stats{display:flex;gap:6px;margin-bottom:10px}
+.tiko-widget__stat{flex:1;min-width:0;padding:7px 5px;border-radius:12px;background:rgba(148,163,184,.10);text-align:center}
+.tiko-widget__stat b{display:block;font-size:14px;font-weight:900;color:var(--w-accent);font-variant-numeric:tabular-nums}
+.tiko-widget__stat span{display:block;font-size:10px;font-weight:700;color:var(--w-muted);margin-top:2px}
+.tiko-widget__stat[hidden]{display:none}
+.tiko-widget__next{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(148,163,184,.08);margin-bottom:10px}
+.tiko-widget__next-name{flex:1;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tiko-widget__btn{border:1px solid var(--w-line);background:rgba(148,163,184,.10);color:var(--w-text);border-radius:10px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;pointer-events:auto;font-family:inherit}
+.tiko-widget__btn:hover{border-color:var(--w-accent)}
+.tiko-widget__btn:disabled{opacity:.45;cursor:default}
+.tiko-widget__btn--primary{background:linear-gradient(135deg,var(--accent,#8b5cf6),var(--accent-2,#6366f1));color:#fff;border-color:transparent}
+.tiko-widget__btn--wide{width:100%;margin-bottom:8px}
+.tiko-widget__btn--link{border:0;background:transparent;color:var(--w-muted);text-decoration:underline;padding:4px}
+.tiko-widget__row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;margin-bottom:8px}
+.tiko-widget__row label{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--w-text);font-size:12.5px;font-weight:700}
+.tiko-widget__row input[type="checkbox"]{width:16px;height:16px;accent-color:var(--w-accent);cursor:pointer}
+.tiko-widget__time{width:98px;min-height:32px;padding:4px 8px;border-radius:8px;border:1px solid var(--w-line);background:rgba(148,163,184,.10);color:var(--w-text);font-size:12px;font-family:inherit}
+.tiko-widget__time:disabled{opacity:.45}
+.tiko-widget__note{font-size:11px;line-height:1.8;color:var(--w-muted);margin:6px 0 0}
+.tiko-widget__note[hidden]{display:none}
+.tiko-widget__snooze{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tiko-widget__snooze[hidden]{display:none}
+.tiko-widget__snooze-label{font-size:11px;color:var(--w-muted);font-weight:700}
+.tiko-widget__settings{border-top:1px solid var(--w-line);padding-top:8px;margin-top:4px}
+.tiko-widget__settings summary{font-size:12px;font-weight:800;color:var(--w-muted);cursor:pointer;list-style:none}
+.tiko-widget__settings summary::-webkit-details-marker{display:none}
+.tiko-widget__settings[open] summary{margin-bottom:8px}
 
-.tiko-widget__greeting { font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
-.tiko-widget__message { font-size: 14px; line-height: 1.7; margin-bottom: 10px; font-weight: 500; overflow-wrap: break-word; }
-.tiko-widget__stats { display: flex; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; }
-.tiko-widget__stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.tiko-widget__stat-label { color: var(--text-muted); font-size: 11px; }
-.tiko-widget__stat-value { font-weight: 700; color: var(--tk-cyan); font-size: 14px; }
+/* ===== flame motion (همان کاراکتر قبلی) ===== */
+.tiko-flame{animation:tk-float 3.2s ease-in-out infinite;filter:drop-shadow(0 0 5px rgba(255,48,77,.45)) drop-shadow(0 0 5px rgba(22,139,255,.45))}
+.tiko-flame .flame-red,.tiko-flame .flame-blue,.tiko-flame .flame-core,.tiko-flame .flame-tail,.tiko-flame .tk-swirl,.tiko-flame .tk-spark{transform-box:fill-box}
+.flame-red{transform-origin:60% 90%;animation:tk-sway-l 2.4s ease-in-out infinite}
+.flame-blue{transform-origin:40% 90%;animation:tk-sway-r 2.8s ease-in-out infinite}
+.flame-core{transform-origin:50% 100%;animation:tk-bob 3s ease-in-out infinite}
+.flame-tail{transform-origin:50% 0%;animation:tk-bob 2.2s ease-in-out infinite}
+.tk-swirl{transform-origin:50% 50%;animation:tk-swirl 3.4s ease-in-out infinite}
+.tk-face{filter:drop-shadow(0 0 3px rgba(255,255,255,.75))}
+.tk-spark{animation:tk-sparkfloat 2s ease-in-out infinite}
+.tk-spark:nth-child(2){animation-delay:.5s}
+.tk-spark:nth-child(3){animation-delay:1s}
+.tk-spark:nth-child(4){animation-delay:1.5s}
+@keyframes tk-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes tk-sway-l{0%,100%{transform:rotate(0) scale(1)}50%{transform:rotate(-2deg) scale(1.03,.98)}}
+@keyframes tk-sway-r{0%,100%{transform:rotate(0) scale(1)}50%{transform:rotate(2deg) scale(.98,1.03)}}
+@keyframes tk-bob{0%,100%{transform:scale(1)}50%{transform:scale(1.02,.98)}}
+@keyframes tk-swirl{0%,100%{transform:scaleX(1);opacity:.95}50%{transform:scaleX(1.05);opacity:.7}}
+@keyframes tk-sparkfloat{0%,100%{transform:translateY(0);opacity:.9}50%{transform:translateY(-3px);opacity:.5}}
+.tiko-flame.is-strong .flame-red{opacity:1}
+.tiko-flame.is-strong .flame-blue{opacity:.7}
+.tiko-flame.is-balanced .flame-red{opacity:.95}
+.tiko-flame.is-balanced .flame-blue{opacity:.95}
+.tiko-flame.is-weak .flame-red{opacity:.55}
+.tiko-flame.is-weak .flame-blue{opacity:1}
+.tiko-flame[data-mood="excited"] .flame-red,.tiko-flame[data-mood="excited"] .flame-blue{animation-duration:1.2s}
+.tiko-flame[data-mood="sleepy"] .flame-red,.tiko-flame[data-mood="sleepy"] .flame-blue,.tiko-flame[data-mood="sleepy"] .flame-core{animation-duration:4s}
 
-.tiko-widget__phone { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 9px; }
-.tiko-widget__phone-title { font-size: 12px; font-weight: 700; color: var(--tk-cyan); letter-spacing: 0.02em; }
-.tiko-widget__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
-.tiko-widget__row label { display: flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; }
-.tiko-widget__row input[type="checkbox"] { accent-color: var(--tk-purple); width: 16px; height: 16px; cursor: pointer; }
-.tiko-widget__time { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px; color: var(--text); padding: 4px 8px; font-size: 12px; width: 96px; box-sizing: border-box; }
-.tiko-widget__time:disabled { opacity: 0.45; cursor: not-allowed; }
-.tiko-widget__install-btn { background: var(--tk-purple); color: #fff; border: 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; width: 100%; box-sizing: border-box; }
-.tiko-widget__install-btn:hover { filter: brightness(1.12); }
-.tiko-widget__installed { font-size: 12px; color: #34d399; font-weight: 700; }
-.tiko-widget__dismiss { background: transparent; color: var(--text-muted); border: 0; font-size: 12px; cursor: pointer; text-decoration: underline; padding: 0; }
-.widget-note { font-size: 11px; line-height: 1.7; color: var(--text-muted); background: rgba(255, 255, 255, 0.04); padding: 7px 9px; border-radius: 8px; overflow-wrap: break-word; }
-
-/* ===== flame motion ===== */
-.tiko-flame { animation: tk-float 3.2s ease-in-out infinite; filter: drop-shadow(0 0 5px rgba(255, 48, 77, 0.45)) drop-shadow(0 0 5px rgba(22, 139, 255, 0.45)); }
-.tiko-flame .flame-red, .tiko-flame .flame-blue, .tiko-flame .flame-core, .tiko-flame .flame-tail, .tiko-flame .tk-swirl, .tiko-flame .tk-spark { transform-box: fill-box; }
-.flame-red { transform-origin: 60% 90%; animation: tk-sway-l 2.4s ease-in-out infinite; }
-.flame-blue { transform-origin: 40% 90%; animation: tk-sway-r 2.8s ease-in-out infinite; }
-.flame-core { transform-origin: 50% 100%; animation: tk-bob 3s ease-in-out infinite; }
-.flame-tail { transform-origin: 50% 0%; animation: tk-bob 2.2s ease-in-out infinite; }
-.tk-swirl { transform-origin: 50% 50%; animation: tk-swirl 3.4s ease-in-out infinite; }
-.tk-face { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.75)); }
-.tk-spark { animation: tk-sparkfloat 2s ease-in-out infinite; }
-.tk-spark:nth-child(2) { animation-delay: 0.5s; }
-.tk-spark:nth-child(3) { animation-delay: 1s; }
-.tk-spark:nth-child(4) { animation-delay: 1.5s; }
-@keyframes tk-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-@keyframes tk-sway-l { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(-2deg) scale(1.03, 0.98); } }
-@keyframes tk-sway-r { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(2deg) scale(0.98, 1.03); } }
-@keyframes tk-bob { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02, 0.98); } }
-@keyframes tk-swirl { 0%, 100% { transform: scaleX(1); opacity: 0.95; } 50% { transform: scaleX(1.05); opacity: 0.7; } }
-@keyframes tk-sparkfloat { 0%, 100% { transform: translateY(0); opacity: 0.9; } 50% { transform: translateY(-3px); opacity: 0.5; } }
-
-.tiko-flame.is-strong .flame-red { opacity: 1; }
-.tiko-flame.is-strong .flame-blue { opacity: 0.7; }
-.tiko-flame.is-balanced .flame-red { opacity: 0.95; }
-.tiko-flame.is-balanced .flame-blue { opacity: 0.95; }
-.tiko-flame.is-weak .flame-red { opacity: 0.55; }
-.tiko-flame.is-weak .flame-blue { opacity: 1; }
-.tiko-flame.is-strong { filter: drop-shadow(0 0 7px rgba(255, 48, 77, 0.6)) drop-shadow(0 0 4px rgba(22, 139, 255, 0.3)); }
-.tiko-flame.is-weak { filter: drop-shadow(0 0 4px rgba(255, 48, 77, 0.25)) drop-shadow(0 0 7px rgba(22, 139, 255, 0.6)); }
-.tiko-flame[data-mood="excited"] .flame-red, .tiko-flame[data-mood="excited"] .flame-blue { animation-duration: 1.2s; }
-.tiko-flame[data-mood="sleepy"] .flame-red, .tiko-flame[data-mood="sleepy"] .flame-blue, .tiko-flame[data-mood="sleepy"] .flame-core { animation-duration: 4s; }
-
-.tiko-widget.is-urgent .tiko-widget__bubble { animation: widget-shake 0.6s ease-in-out; }
-@keyframes widget-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-
-@media (max-width: 768px) {
-  .tiko-widget { bottom: 128px; right: 14px; left: auto; }
-  .tiko-widget.is-left { left: 14px; right: auto; bottom: 128px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tiko-flame, .flame-red, .flame-blue, .flame-core, .flame-tail, .tk-swirl, .tk-spark,
-  .tiko-widget.is-urgent .tiko-widget__bubble { animation: none; }
-}
-.tiko-widget.is-hidden { display: none; }
-@media print { .tiko-widget { display: none; } }
+.tiko-widget.is-paused *{animation-play-state:paused !important}
+html[data-animations="off"] .tiko-widget *{animation:none !important}
+@media (prefers-reduced-motion:reduce){.tiko-widget *{animation:none !important;transition-duration:.01ms !important}}
+@media print{.tiko-widget{display:none !important}}
