@@ -1,13 +1,12 @@
 /* ================================================================
-ROUTINE — SERVICE WORKER
-Offline support + stale-while-revalidate caching
-v40: fixes v39 edit syntax error; adds admin message channel that
-lives outside the app cache: pages post CHECK_ADMIN_MESSAGE and
-the SW fetches /admin-message.json with no-store and replies.
-Also broadcasts once right after activation so tabs opened during
-an update receive pending messages too.
+ROUTINE — SERVICE WORKER v43
+Offline support + stale-while-revalidate caching.
+Admin message channel lives outside the app cache.
+Widget bridge: notification actions + summary mirror.
 ================================================================ */
-const CACHE = "routine-v42";
+const CACHE = "routine-v43";
+
+try { importScripts("/assets/js/core/bridge.js"); } catch (e) {}
 
 const CORE = [
   "/",
@@ -16,12 +15,14 @@ const CORE = [
   "/manifest.json",
   "/assets/css/main.css",
   "/assets/css/components.css",
+  "/assets/css/widget.css",
   "/assets/js/ui/icons.js",
   "/assets/js/core/utils.js",
   "/assets/js/core/calendar.js",
   "/assets/js/core/i18n.js",
   "/assets/js/core/store.js",
   "/assets/js/core/updater.js",
+  "/assets/js/core/bridge.js",
   "/assets/js/ui/datepicker.js",
   "/assets/js/features/tasks.js",
   "/assets/js/features/habits.js",
@@ -48,7 +49,6 @@ const CORE = [
   "/assets/js/features/notes.js",
   "/assets/js/features/fx-saturn-bg.js",
   "/assets/js/features/autosave.js",
-  "/assets/css/widget.css",
   "/assets/js/features/widget-character.js",
   "/assets/js/features/widget-notifications.js",
   "/assets/js/features/widget.js",
@@ -80,6 +80,7 @@ function offlineResponse() {
     { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
   );
 }
+
 self.addEventListener("message", function (event) {
   var d = event.data;
   if (d && (d.type === "SKIP_WAITING" || d.type === "skip-waiting")) {
@@ -261,5 +262,93 @@ self.addEventListener("message", function (event) {
         if (msg) event.source.postMessage(msg);
       })
     );
+  }
+});
+
+/* ================================================================
+WIDGET BRIDGE — notification actions + summary mirror
+================================================================ */
+function bridge() { return self.TikoBridge || null; }
+
+function notifyClients(msg) {
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (cs) {
+    cs.forEach(function (c) { c.postMessage(msg); });
+  });
+}
+
+function focusOrOpen(url) {
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (cs) {
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      if (c.url && c.url.indexOf(self.location.origin) === 0 && "focus" in c) return c.focus();
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(url || "/");
+  });
+}
+
+function completeNextFromBridge() {
+  var b = bridge();
+  if (!b) return Promise.resolve(false);
+  return b.getSummary().then(function (s) {
+    if (!s || !s.next || !s.next.type || !s.next.id) return false;
+    return b.enqueue("complete-next", { id: s.next.id, type: s.next.type }).then(function () {
+      return notifyClients({ type: "tiko-queue" }).then(function () { return true; });
+    });
+  }).catch(function () { return false; });
+}
+
+self.addEventListener("notificationclick", function (event) {
+  var action = event.action || "";
+  var data = event.notification && event.notification.data ? event.notification.data : {};
+  event.notification.close();
+
+  if (action === "snooze") {
+    var b = bridge();
+    var until = Date.now() + 60 * 60 * 1000;
+    event.waitUntil(
+      (b ? b.enqueue("snooze", { until: until }) : Promise.resolve())
+        .then(function () { return notifyClients({ type: "tiko-queue" }); })
+        .catch(function () {})
+    );
+    return;
+  }
+
+  if (action === "done") {
+    event.waitUntil(
+      completeNextFromBridge().then(function (ok) {
+        if (ok) {
+          return self.registration.showNotification("تیکوچی", {
+            body: "یکی از کارهای امروز بسته شد ✓",
+            icon: "/assets/icons/icon-192.png",
+            badge: "/assets/icons/icon-192.png",
+            tag: "tiko-widget-done",
+            silent: true,
+            data: { url: "/" }
+          }).then(function () {
+            return self.registration.getNotifications({ tag: "tiko-widget-done" }).then(function (ns) {
+              setTimeout(function () { ns.forEach(function (n) { n.close(); }); }, 4000);
+            });
+          });
+        }
+        return focusOrOpen(data.url || "/");
+      }).catch(function () { return focusOrOpen(data.url || "/"); })
+    );
+    return;
+  }
+
+  event.waitUntil(focusOrOpen(data.url || "/"));
+});
+
+self.addEventListener("notificationclose", function () {});
+
+self.addEventListener("message", function (event) {
+  var d = event.data;
+  if (!d) return;
+  if (d.type === "TIKO_SUMMARY" && d.summary) {
+    var b = bridge();
+    if (b) event.waitUntil(b.setSummary(d.summary).catch(function () {}));
+  }
+  if (d.type === "TIKO_DRAIN") {
+    event.waitUntil(notifyClients({ type: "tiko-queue" }));
   }
 });
