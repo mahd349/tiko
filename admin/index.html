@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#060a14">
+<title>پنل مدیریت تیکوچی</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23713BFF'/%3E%3Cpath d='M18 34l9 9 19-19' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<div class="bg" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="grain"></span></div>
+
+<section id="gate" class="gate">
+  <div class="gate-card">
+    <div class="gate-mark">✓</div>
+    <h1>پنل مدیریت تیکوچی</h1>
+    <p>ورود فقط با حساب گوگلِ مدیر انجام می‌شود.</p>
+    <button id="loginBtn" class="btn btn-primary btn-lg">ورود با گوگل</button>
+    <p id="gateNote" class="gate-note"></p>
+    <a class="gate-back" href="/">بازگشت به سایت</a>
+  </div>
+</section>
+
+<div id="shell" class="shell" hidden>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">✓</span><div><strong>تیکوچی</strong><small>پنل مدیریت</small></div></div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="overview">نمای کلی</button>
+      <button class="tab" data-view="users">کاربرها</button>
+      <button class="tab" data-view="feedback">بازخوردها <span class="pill" id="fbPill"></span></button>
+      <button class="tab" data-view="messages">پیام‌ها</button>
+    </nav>
+    <div class="top-actions">
+      <span class="who" id="who"></span>
+      <button class="btn btn-ghost btn-sm" id="refreshBtn">تازه‌سازی</button>
+      <button class="btn btn-ghost btn-sm" id="logoutBtn">خروج</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <div id="loader" class="loader"><span class="spin"></span> در حال خواندن داده‌ها…</div>
+    <div id="errorBox" class="error-box" hidden></div>
+
+    <section class="view active" id="view-overview">
+      <div class="stats" id="statCards"></div>
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head"><h2>کاربران تازه در ۱۴ روز اخیر</h2><span class="hint" id="signupHint"></span></div>
+          <div class="chart" id="signupChart"></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><h2>توزیع سطح‌ها</h2><span class="hint">بر پایهٔ آخرین ثبت</span></div>
+          <div class="chart" id="levelChart"></div>
+        </article>
+      </div>
+      <article class="card">
+        <div class="card-head"><h2>فعال‌ترین کاربرها</h2><span class="hint">بر پایهٔ زمان حضور</span></div>
+        <div id="topUsers" class="mini-list"></div>
+      </article>
+    </section>
+
+    <section class="view" id="view-users">
+      <div class="toolbar">
+        <input id="userSearch" class="input" type="search" placeholder="جستجو در نام، ایمیل یا شناسه…">
+        <select id="userFilter" class="input">
+          <option value="all">همهٔ کاربرها</option>
+          <option value="today">فعال امروز</option>
+          <option value="week">فعال ۷ روز اخیر</option>
+          <option value="google">واردشده با گوگل</option>
+          <option value="anon">مهمان</option>
+        </select>
+        <select id="userSort" class="input">
+          <option value="lastSeen">جدیدترین فعالیت</option>
+          <option value="totalSeconds">بیشترین زمان حضور</option>
+          <option value="level">بالاترین سطح</option>
+          <option value="firstSeen">تازه‌وارد</option>
+        </select>
+        <span class="hint" id="userCount"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>کاربر</th><th>سطح</th><th>امتیاز</th><th>زمان حضور</th><th>نشست‌ها</th><th>آخرین بازدید</th><th>دستگاه</th><th></th></tr></thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </div>
+      <div id="userEmpty" class="empty" hidden>چیزی پیدا نشد.</div>
+    </section>
+
+    <section class="view" id="view-feedback">
+      <div class="toolbar">
+        <div class="chips" id="fbFilters">
+          <button class="chip active" data-f="all">همه</button>
+          <button class="chip" data-f="open">باز</button>
+          <button class="chip" data-f="answered">پاسخ‌داده</button>
+        </div>
+        <input id="fbSearch" class="input" type="search" placeholder="جستجو در متن پیام…">
+        <span class="hint" id="fbCount"></span>
+      </div>
+      <div class="split">
+        <div id="fbList" class="list"></div>
+        <div id="fbDetail" class="detail"><div class="empty">یک گفتگو را انتخاب کن.</div></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-messages">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head"><h2>فرستادن پیام</h2></div>
+          <label class="lbl" for="msgTarget">گیرنده</label>
+          <select id="msgTarget" class="input"><option value="all">همهٔ کاربرها (اطلاعیه)</option></select>
+          <label class="lbl" for="msgText">متن پیام</label>
+          <textarea id="msgText" class="input" rows="5" maxlength="1200" placeholder="مثلاً: نسخهٔ جدید منتشر شد؛ قابلیت یادآوری اضافه شده."></textarea>
+          <div class="row-end">
+            <span class="hint" id="msgChars">۰ / ۱۲۰۰</span>
+            <button id="msgSend" class="btn btn-primary">ارسال پیام</button>
+          </div>
+          <p class="hint">پیام‌ها داخل خود سایت به کاربر نشان داده می‌شوند.</p>
+        </article>
+        <article class="card">
+          <div class="card-head"><h2>پیام‌های فرستاده‌شده</h2><span class="hint" id="msgCount"></span></div>
+          <div id="msgLog" class="list"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>
+
+<aside id="drawer" class="drawer" hidden>
+  <div class="drawer-scrim" data-close="1"></div>
+  <div class="drawer-panel">
+    <button class="drawer-close" data-close="1" aria-label="بستن">✕</button>
+    <div id="drawerBody"></div>
+  </div>
+</aside>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="/admin/admin.js"></script>
+</body>
+</html>
