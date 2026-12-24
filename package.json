@@ -7,6 +7,7 @@
     "generate:vapid": "node scripts/generate-vapid.js"
   },
   "dependencies": {
+    "firebase-admin": "^13.0.0",
     "web-push": "^3.6.7"
   }
 }
