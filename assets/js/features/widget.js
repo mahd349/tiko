@@ -421,6 +421,8 @@
     if (refs.installRow) refs.installRow.hidden = isStandalone() || (Date.now() - Number(prefs.installDismissedAt || 0) < 6048e5);
     if (refs.quiet) refs.quiet.checked = !!prefs.quiet;
     syncReminder();
+    syncPushUI();
+    syncPush(d);
     syncBadge(d);
   }
   function refreshSoon() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 180); }
@@ -445,6 +447,24 @@
       note = L('اعلان بسته است؛ از تنظیمات مرورگر بازش کن.', 'Notifications are blocked; enable them in browser settings.');
     }
     if (refs.remindNote) { refs.remindNote.textContent = note; refs.remindNote.hidden = !note; }
+  }
+
+    function syncPushUI() {
+    var P = window.TikoPush;
+    if (!refs.pushOn) return;
+    if (!P) { refs.pushOn.checked = false; refs.pushOn.disabled = true; return; }
+    var st = P.status();
+    refs.pushOn.disabled = !st.supported || st.reason === 'not-configured' || st.reason === 'loading';
+    refs.pushOn.checked = !!st.enabled;
+    var note = '';
+    if (st.reason === 'ios-not-installed') note = L('روی آیفون اول برنامه را نصب کن.', 'On iPhone, install the app first.');
+    else if (st.reason === 'not-configured') note = L('اعلان روی سرور هنوز تنظیم نشده.', 'Push is not configured on the server yet.');
+    else if (st.reason === 'no-api') note = L('این مرورگر اعلان ندارد.', 'This browser has no notifications.');
+    if (refs.pushNote) { refs.pushNote.textContent = note; refs.pushNote.hidden = !note; }
+  }
+  function syncPush(d) {
+    var P = window.TikoPush;
+    if (P && P.enabled && P.enabled()) P.sync(d);
   }
 
   function doNext() {
@@ -545,6 +565,17 @@
         }
         refresh();
       });
+    if (w === 'pushOn') {
+      var P = window.TikoPush;
+      if (!P) return;
+      if (t.checked) {
+        t.disabled = true;
+        Promise.resolve(P.enable()).then(function (ok) { t.disabled = false; if (!ok) t.checked = false; refresh(); });
+      } else {
+        P.disable();
+      }
+      return;
+    }
     } else if (w === 'remindTime') {
       var np = N.loadPrefs(); np.time = t.value || '20:00'; N.savePrefs(np);
       if (np.enabled) N.startScheduler();
