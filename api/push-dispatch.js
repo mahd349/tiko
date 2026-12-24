@@ -1,24 +1,46 @@
 const admin = require('firebase-admin');
 const webpush = require('web-push');
 
-const CRON_SECRET = process.env.CRON_SECRET || '';
-const PUB = process.env.VAPID_PUBLIC_KEY || '';
-const PRIV = process.env.VAPID_PRIVATE_KEY || '';
-const SUBJECT = process.env.VAPID_SUBJECT || 'mailto:hello.routine@outlook.com';
+function clean(v) {
+  return String(v == null ? '' : v).trim().replace(/^["']|["']$/g, '').trim();
+}
+
+const CRON_SECRET = clean(process.env.CRON_SECRET);
+const PUB = clean(process.env.VAPID_PUBLIC_KEY);
+const PRIV = clean(process.env.VAPID_PRIVATE_KEY);
+const SUBJECT = clean(process.env.VAPID_SUBJECT) || 'mailto:hello.routine@outlook.com';
 const MAX_CATCHUP_MIN = 120;
 const STALE_MS = 36 * 3600 * 1000;
 
 if (PUB && PRIV) webpush.setVapidDetails(SUBJECT, PUB, PRIV);
 
+function normalizeCred(obj) {
+  const out = {};
+  Object.keys(obj || {}).forEach(k => {
+    const v = obj[k];
+    out[String(k).trim()] = typeof v === 'string' ? v.trim() : v;
+  });
+  if (out.private_key) out.private_key = String(out.private_key).replace(/\\n/g, '\n');
+  return out;
+}
+
+function parseServiceAccount() {
+  const raw = clean(process.env.FIREBASE_SERVICE_ACCOUNT);
+  if (!raw) throw new Error('no-service-account');
+  let obj;
+  try { obj = JSON.parse(raw); }
+  catch (e) {
+    try { obj = JSON.parse(Buffer.from(raw, 'base64').toString('utf8')); }
+    catch (e2) { throw new Error('service-account-parse-failed'); }
+  }
+  const cred = normalizeCred(obj);
+  if (!cred.private_key || !cred.client_email) throw new Error('service-account-incomplete');
+  return cred;
+}
+
 function getApp() {
   if (admin.apps.length) return admin.app();
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT || '';
-  if (!raw) throw new Error('no-service-account');
-  let cred;
-  try { cred = JSON.parse(raw); }
-  catch (e) { cred = JSON.parse(Buffer.from(raw, 'base64').toString('utf8')); }
-  if (cred.private_key) cred.private_key = String(cred.private_key).replace(/\\n/g, '\n');
-  return admin.initializeApp({ credential: admin.credential.cert(cred) });
+  return admin.initializeApp({ credential: admin.credential.cert(parseServiceAccount()) });
 }
 function store() { getApp(); return admin.firestore(); }
 
@@ -76,13 +98,13 @@ module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
 
-  if (CRON_SECRET) {
-    const auth = req.headers.authorization || '';
-    const key = (req.query && req.query.key) || '';
-    if (auth !== 'Bearer ' + CRON_SECRET && key !== CRON_SECRET) {
-      return res.status(401).json({ error: 'unauthorized' });
-    }
-  }
+  if (!CRON_SECRET) return res.status(503).json({ error: 'cron-secret-not-configured' });
+
+  const header = String(req.headers.authorization || '').trim();
+  const queryKey = clean(req.query && req.query.key);
+  const ok = header === 'Bearer ' + CRON_SECRET || queryKey === CRON_SECRET;
+  if (!ok) return res.status(401).json({ error: 'unauthorized', hint: 'key in URL does not match CRON_SECRET' });
+
   if (!PUB || !PRIV) return res.status(503).json({ error: 'vapid-not-configured' });
 
   try {
@@ -143,6 +165,10 @@ module.exports = async (req, res) => {
     await metaRef.set({ lastRunAt: now }, { merge: true });
     return res.status(200).json({ ok: true, span, candidates: found.size, sent, removed, skipped });
   } catch (e) {
-    return res.status(500).json({ error: 'dispatch-failed', detail: String((e && e.message) || e) });
+    const msg = String((e && e.message) || e);
+    if (msg === 'no-service-account') return res.status(503).json({ error: 'no-service-account' });
+    if (msg === 'service-account-parse-failed') return res.status(503).json({ error: 'service-account-parse-failed' });
+    if (msg === 'service-account-incomplete') return res.status(503).json({ error: 'service-account-incomplete' });
+    return res.status(500).json({ error: 'dispatch-failed', detail: msg });
   }
 };
