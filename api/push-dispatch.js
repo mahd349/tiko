@@ -1,64 +1,57 @@
+const admin = require('firebase-admin');
 const webpush = require('web-push');
 
-const URL = process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 const CRON_SECRET = process.env.CRON_SECRET || '';
 const PUB = process.env.VAPID_PUBLIC_KEY || '';
 const PRIV = process.env.VAPID_PRIVATE_KEY || '';
 const SUBJECT = process.env.VAPID_SUBJECT || 'mailto:hello.routine@outlook.com';
-const WINDOW_MS = 10 * 60 * 1000;
+const MAX_CATCHUP_MIN = 120;
 const STALE_MS = 36 * 3600 * 1000;
 
 if (PUB && PRIV) webpush.setVapidDetails(SUBJECT, PUB, PRIV);
 
-async function redis(commands) {
-  const r = await fetch(URL + '/pipeline', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
-    body: JSON.stringify(commands)
-  });
-  if (!r.ok) throw new Error('redis ' + r.status);
-  return r.json();
+function getApp() {
+  if (admin.apps.length) return admin.app();
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT || '';
+  if (!raw) throw new Error('no-service-account');
+  let cred;
+  try { cred = JSON.parse(raw); }
+  catch (e) { cred = JSON.parse(Buffer.from(raw, 'base64').toString('utf8')); }
+  if (cred.private_key) cred.private_key = String(cred.private_key).replace(/\\n/g, '\n');
+  return admin.initializeApp({ credential: admin.credential.cert(cred) });
 }
+function store() { getApp(); return admin.firestore(); }
 
-function zonedParts(tz) {
-  const fmt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: tz, hour: '2-digit', minute: '2-digit',
-    year: 'numeric', month: '2-digit', day: '2-digit', hour12: false
-  });
-  const p = {};
-  fmt.formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
-  let hour = parseInt(p.hour, 10);
-  if (hour === 24) hour = 0;
-  return { hour, minute: parseInt(p.minute, 10), date: p.year + '-' + p.month + '-' + p.day };
-}
-
-function isDue(timeStr, now) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(timeStr || '');
-  if (!m) return false;
-  const target = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-  const cur = now.hour * 60 + now.minute;
-  const diff = cur - target;
-  return diff >= 0 && diff < WINDOW_MS / 60000;
-}
-
+function pad(n) { return String(n).padStart(2, '0'); }
+function hhmm(min) { min = ((min % 1440) + 1440) % 1440; return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
 function fa(n) { return String(n).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]); }
 
-function compose(sub, kind) {
-  let s = {};
-  try { s = JSON.parse(sub.summary || '{}'); } catch (e) {}
+function localDate(tz) {
+  try {
+    const p = {};
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+    return p.year + '-' + p.month + '-' + p.day;
+  } catch (e) {
+    const d = new Date();
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+}
+
+function compose(d, kind) {
+  const s = d.summary || {};
   const remaining = Number(s.remaining) || 0;
   const streak = Number(s.currentStreak) || 0;
-  const en = sub.lang === 'en';
-  const late = kind === 'late';
+  const en = d.lang === 'en';
   let body;
   if (en) {
-    body = late
+    body = kind === 'late'
       ? 'It is late and ' + remaining + ' things are still open. Close one and rest.'
       : remaining + ' things left for today. Take one small step now.';
     if (streak > 0 && remaining <= 2) body = 'Your ' + streak + '-day streak is at risk! Only ' + remaining + ' left.';
   } else {
-    body = late
+    body = kind === 'late'
       ? 'شب شده و هنوز ' + fa(remaining) + ' کار مونده. یکیش رو ببند و بخواب.'
       : 'هنوز ' + fa(remaining) + ' کار تا پایان امروز مونده. همین حالا یک قدم کوچک بردار.';
     if (streak > 0 && remaining <= 2) body = 'استریک ' + fa(streak) + ' روزه در خطره! فقط ' + fa(remaining) + ' تا مونده.';
@@ -81,75 +74,75 @@ function compose(sub, kind) {
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+
   if (CRON_SECRET) {
     const auth = req.headers.authorization || '';
-    if (auth !== 'Bearer ' + CRON_SECRET) return res.status(401).json({ error: 'unauthorized' });
+    const key = (req.query && req.query.key) || '';
+    if (auth !== 'Bearer ' + CRON_SECRET && key !== CRON_SECRET) {
+      return res.status(401).json({ error: 'unauthorized' });
+    }
   }
-  if (!URL || !TOKEN || !PUB || !PRIV) return res.status(503).json({ error: 'not-configured' });
+  if (!PUB || !PRIV) return res.status(503).json({ error: 'vapid-not-configured' });
 
   try {
-    const idsRes = await redis([['SMEMBERS', 'tiko:subs']]);
-    const ids = (idsRes[0] && idsRes[0].result) || [];
-    if (!ids.length) return res.status(200).json({ ok: true, sent: 0, total: 0 });
+    const db = store();
+    const metaRef = db.collection('pushMeta').doc('cron');
+    const metaSnap = await metaRef.get();
+    const now = Date.now();
+    const last = metaSnap.exists && Number(metaSnap.data().lastRunAt) ? Number(metaSnap.data().lastRunAt) : now - 10 * 60000;
+    const span = Math.min(MAX_CATCHUP_MIN, Math.max(1, Math.ceil((now - last) / 60000)));
 
-    const gets = await redis(ids.map(id => ['HGETALL', 'tiko:sub:' + id]));
-    const subs = [];
-    ids.forEach((id, i) => {
-      const arr = (gets[i] && gets[i].result) || [];
-      if (!arr.length) return;
-      const o = { id };
-      for (let k = 0; k < arr.length; k += 2) o[arr[k]] = arr[k + 1];
-      if (o.endpoint && o.p256dh && o.auth) subs.push(o);
-    });
+    const nowMin = new Date().getUTCHours() * 60 + new Date().getUTCMinutes();
+    const windowList = [];
+    for (let i = span - 1; i >= 0; i--) windowList.push(hhmm(nowMin - i));
+    const wanted = new Set(windowList);
 
-    const due = [];
-    for (const sub of subs) {
-      let now;
-      try { now = zonedParts(sub.tz || 'Asia/Tehran'); } catch (e) { now = zonedParts('Asia/Tehran'); }
-      let s = {};
-      try { s = JSON.parse(sub.summary || '{}'); } catch (e) {}
-      const remaining = Number(s.remaining) || 0;
-      const onlyInc = sub.onlyIfIncomplete !== '0';
-      const stale = !sub.updatedAt || (Date.now() - Number(sub.updatedAt)) > STALE_MS;
-
-      let kind = null;
-      if (isDue(sub.time || '20:00', now)) kind = 'main';
-      else if (sub.lateNudge === '1' && now.hour === 22 && now.minute < WINDOW_MS / 60000 && remaining > 0) kind = 'late';
-      if (!kind) continue;
-      if (kind === 'main' && onlyInc && !stale && remaining <= 0) continue;
-      due.push({ sub, kind, date: now.date });
+    const found = new Map();
+    for (let i = 0; i < windowList.length; i += 10) {
+      const chunk = windowList.slice(i, i + 10);
+      const snap = await db.collection('pushSubs').where('dueUtc', 'array-contains-any', chunk).get();
+      snap.forEach(doc => { if (!found.has(doc.id)) found.set(doc.id, doc.data()); });
     }
 
-    if (!due.length) return res.status(200).json({ ok: true, sent: 0, total: subs.length });
+    let sent = 0, removed = 0, skipped = 0;
 
-    const marks = await redis(due.map(d => ['SET', 'tiko:sent:' + d.sub.id + ':' + d.date + ':' + d.kind, '1', 'NX', 'EX', '93600']));
+    for (const [id, d] of found) {
+      if (!d || d.enabled === false || !d.endpoint || !d.p256dh || !d.auth) { skipped++; continue; }
+      const today = localDate(d.tz || 'Asia/Tehran');
+      let kind = null;
+      if (d.mainUtc && wanted.has(d.mainUtc) && d.lastSentMain !== today) kind = 'main';
+      else if (d.lateNudge && d.lateUtc && wanted.has(d.lateUtc) && d.lastSentLate !== today) kind = 'late';
+      if (!kind) { skipped++; continue; }
 
-    let sent = 0, removed = 0;
-    for (let i = 0; i < due.length; i++) {
-      if (!marks[i] || marks[i].result !== 'OK') continue;
-      const { sub, kind } = due[i];
-      const payload = JSON.stringify(compose(sub, kind));
+      const s = d.summary || {};
+      const remaining = Number(s.remaining) || 0;
+      const stale = !d.updatedAt || (now - Number(d.updatedAt)) > STALE_MS;
+      if (kind === 'late' && remaining <= 0) { skipped++; continue; }
+      if (kind === 'main' && d.onlyIfIncomplete !== false && !stale && remaining <= 0) { skipped++; continue; }
+
       try {
         await webpush.sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          payload,
+          { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
+          JSON.stringify(compose(d, kind)),
           { TTL: 3600, urgency: 'normal' }
         );
         sent++;
-        await redis([
-          ['HSET', 'tiko:sub:' + sub.id, 'lastSentAt', String(Date.now())],
-          ['EXPIRE', 'tiko:sub:' + sub.id, String(90 * 24 * 3600)]
-        ]);
+        const patch = { lastSentAt: now };
+        if (kind === 'main') patch.lastSentMain = today; else patch.lastSentLate = today;
+        await db.collection('pushSubs').doc(id).set(patch, { merge: true });
       } catch (err) {
         const code = err && err.statusCode;
         if (code === 404 || code === 410) {
-          await redis([['SREM', 'tiko:subs', sub.id], ['DEL', 'tiko:sub:' + sub.id]]);
+          await db.collection('pushSubs').doc(id).delete().catch(() => {});
           removed++;
         }
       }
     }
-    return res.status(200).json({ ok: true, sent, removed, total: subs.length });
+
+    await metaRef.set({ lastRunAt: now }, { merge: true });
+    return res.status(200).json({ ok: true, span, candidates: found.size, sent, removed, skipped });
   } catch (e) {
-    return res.status(500).json({ error: 'dispatch-failed', detail: String(e && e.message || e) });
+    return res.status(500).json({ error: 'dispatch-failed', detail: String((e && e.message) || e) });
   }
 };
