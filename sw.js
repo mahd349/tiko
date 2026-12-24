@@ -7,7 +7,7 @@ the SW fetches /admin-message.json with no-store and replies.
 Also broadcasts once right after activation so tabs opened during
 an update receive pending messages too.
 ================================================================ */
-const CACHE = "routine-v41";
+const CACHE = "routine-v42";
 
 const CORE = [
   "/",
@@ -48,6 +48,12 @@ const CORE = [
   "/assets/js/features/notes.js",
   "/assets/js/features/fx-saturn-bg.js",
   "/assets/js/features/autosave.js",
+  "/assets/css/widget.css",
+  "/assets/js/features/widget-character.js",
+  "/assets/js/features/widget-notifications.js",
+  "/assets/js/features/widget.js",
+  "/assets/js/features/widget-install.js",
+  "/assets/js/features/widget-settings-entry.js",
   "/rahnama/styles.css",
   "/rahnama/index.html",
   "/rahnama/chand-rooz-adat/",
