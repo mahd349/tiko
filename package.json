@@ -1,0 +1,12 @@
+{
+  "name": "tikochi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TikoChi — Persian habit tracker PWA with local-first data and optional web push.",
+  "scripts": {
+    "generate:vapid": "node scripts/generate-vapid.js"
+  },
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}
