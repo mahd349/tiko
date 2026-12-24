@@ -146,6 +146,8 @@
       '</div>' +
       '<button type="button" class="tiko-widget__btn tiko-widget__btn--link" data-wid="preview">' + L('یک اعلان نمونه ببین', 'Preview a notification') + '</button>' +
       '<p class="tiko-widget__note" data-w="remindNote" hidden></p>' +
+      '<div class="tiko-widget__row"><label><input type="checkbox" data-w="pushOn"><span>' + L('اعلان وقتی سایت بسته است', 'Notify when site is closed') + '</span></label></div>' +
+      '<p class="tiko-widget__note" data-w="pushNote" hidden></p>' +
       '<div data-w="installRow" hidden>' +
         '<button type="button" class="tiko-widget__btn tiko-widget__btn--wide" data-wid="install">' + L('نصب روی گوشی 📲', 'Install on phone 📲') + '</button>' +
         '<button type="button" class="tiko-widget__btn tiko-widget__btn--link" data-wid="install-later">' + L('بعداً', 'Later') + '</button>' +
