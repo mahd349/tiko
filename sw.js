@@ -1,10 +1,11 @@
 /* ================================================================
-ROUTINE — SERVICE WORKER v43
+ROUTINE — SERVICE WORKER v45
 Offline support + stale-while-revalidate caching.
 Admin message channel lives outside the app cache.
 Widget bridge: notification actions + summary mirror.
+Web push: receives server pushes and shows reminders.
 ================================================================ */
-const CACHE = "routine-v43";
+const CACHE = "routine-v45";
 
 try { importScripts("/assets/js/core/bridge.js"); } catch (e) {}
 
@@ -54,6 +55,9 @@ const CORE = [
   "/assets/js/features/widget.js",
   "/assets/js/features/widget-install.js",
   "/assets/js/features/widget-settings-entry.js",
+  "/assets/js/features/presence.js",
+  "/assets/js/features/messages.js",
+  "/assets/js/features/push.js",
   "/rahnama/styles.css",
   "/rahnama/index.html",
   "/rahnama/chand-rooz-adat/",
@@ -351,4 +355,24 @@ self.addEventListener("message", function (event) {
   if (d.type === "TIKO_DRAIN") {
     event.waitUntil(notifyClients({ type: "tiko-queue" }));
   }
+});
+
+/* ================================================================
+WEB PUSH — server-sent reminders
+================================================================ */
+self.addEventListener("push", function (event) {
+  var data = {};
+  try { data = event.data ? event.data.json() : {}; }
+  catch (e) { data = { body: event.data ? event.data.text() : "" }; }
+  var title = data.title || "تیکوچی";
+  var opts = {
+    body: data.body || "",
+    icon: data.icon || "/assets/icons/icon-192.png",
+    badge: data.badge || "/assets/icons/icon-192.png",
+    tag: data.tag || "tiko-widget-reminder",
+    renotify: data.renotify !== false,
+    data: data.data || { url: "/" },
+    actions: data.actions || []
+  };
+  event.waitUntil(self.registration.showNotification(title, opts));
 });
