@@ -1,0 +1,29 @@
+name: TikoChi push cron
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tikochi-push-cron
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call push dispatcher
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET is not set in repository secrets." >&2
+            exit 1
+          fi
+          curl -sS --fail-with-body --max-time 90 \
+            -X POST "https://tiko-chi.vercel.app/api/push-dispatch" \
+            -H "Authorization: Bearer $CRON_SECRET"
