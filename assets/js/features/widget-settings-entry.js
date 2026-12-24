@@ -133,6 +133,32 @@
     if (qFrom) qFrom.addEventListener('change', function () { saveN({ quietFrom: Number(qFrom.value) }); });
     if (qTo) qTo.addEventListener('change', function () { saveN({ quietTo: Number(qTo.value) }); });
 
+    var push = block.querySelector('#twPush');
+    var pushNote = block.querySelector('#twPushNote');
+    function refreshPush() {
+      var P = window.TikoPush;
+      if (!push || !P) return;
+      var st = P.status();
+      push.disabled = !st.supported || st.reason === 'not-configured' || st.reason === 'loading';
+      push.checked = !!st.enabled;
+      var note = '';
+      if (st.reason === 'ios-not-installed') note = L('روی آیفون اول برنامه را نصب کن.', 'On iPhone, install the app first.');
+      else if (st.reason === 'not-configured') note = L('اعلان روی سرور هنوز تنظیم نشده.', 'Push is not configured on the server yet.');
+      else if (st.reason === 'no-api') note = L('این مرورگر اعلان ندارد.', 'This browser has no notifications.');
+      if (pushNote) { pushNote.textContent = note; pushNote.hidden = !note; }
+    }
+    if (push) push.addEventListener('change', function () {
+      var P = window.TikoPush;
+      if (!P) return;
+      if (push.checked) {
+        push.disabled = true;
+        Promise.resolve(P.enable()).then(function (ok) { push.disabled = false; if (!ok) push.checked = false; refreshPush(); refreshWidget(); });
+      } else {
+        P.disable().then(function () { refreshPush(); refreshWidget(); });
+      }
+    });
+    refreshPush();
+    
     var preview = block.querySelector('#twPreview');
     if (preview) preview.addEventListener('click', function () {
       if (!N) return;
