@@ -1,409 +1,651 @@
 /**
- * TikoChi Flame Widget v8
- *
- * Desktop: docks into the empty sidebar gap above the footer divider.
- * Mobile: floats above the bottom nav. Panel placement is computed
- * inline (up / side) so it never clips or covers the footer buttons.
- * Includes app-icon badge, local reminders, and install flow.
+ * TikoChi Flame Widget v9
+ * داده‌ها مستقیم از Store؛ جای ثابت و قابل کشیدن؛ بدون لرزش.
  */
-
-const TikoWidget = (() => {
+(function () {
   'use strict';
 
-  const PREF_KEY = 'pd_widget_prefs';
-  const NOTIF_KEY = 'pd_widget_notifications';
-  const SENT_KEY = 'pd_widget_notif_last';
-  const BUBBLE_ID = 'tikoWidget';
-  const SIZE = 64;
+  var ROOT_ID = 'tikoWidget';
+  var PREF_KEY = 'pd_widget_prefs';
+  var PEEK_KEY = 'pd_widget_peek_day';
+  var SIZE = 62, MINI_W = 88, MINI_H = 40, GAP = 12;
 
-  const defaultPrefs = { enabled: true, badge: true, installDismissedAt: 0 };
-  const defaultNotif = { enabled: false, time: '20:00', onlyIfIncomplete: true };
+  var DEFAULTS = {
+    enabled: true, badge: true, quiet: true,
+    quietFrom: 23, quietTo: 7,
+    snoozeUntil: 0, pos: null, installDismissedAt: 0
+  };
 
-  function readJson(key, fallback) {
-    try { return Object.assign({}, fallback, JSON.parse(localStorage.getItem(key) || '{}')); }
-    catch { return Object.assign({}, fallback); }
-  }
-  function writeJson(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
-  }
-  const loadPrefs = () => readJson(PREF_KEY, defaultPrefs);
-  const savePrefs = (p) => writeJson(PREF_KEY, p);
-  const loadNotif = () => readJson(NOTIF_KEY, defaultNotif);
-  const saveNotif = (p) => writeJson(NOTIF_KEY, p);
+  var root = null, refs = {}, prefs = null;
+  var booted = false, isOpen = false, mini = false, blocked = false;
+  var tickTimer = null, peekTimer = null, scrollTimer = null, refreshTimer = null;
+  var lastDay = '', lastHour = -1, lastSig = '', lastBucket = '', bucketTurn = 0;
+  var lastText = '', lastLayoutSig = '', dragging = null, suppressClick = false;
+  var safe = { t: 0, r: 0, b: 0, l: 0 };
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ---------- data ---------- */
-
-  function isoDate(d) { return d.toISOString().slice(0, 10); }
-  function jalaliISO(iso) {
-    if (window.TikoCalendar && window.TikoCalendar.toJalaliISO) return window.TikoCalendar.toJalaliISO(iso);
-    return iso;
+  /* ---------- helpers ---------- */
+  function L(fa, en) { return window.I18N && window.I18N.lang === 'en' ? en : fa; }
+  function fa(n) { return window.Utils && window.Utils.toFa ? window.Utils.toFa(n) : String(n); }
+  function esc(s) { return window.Utils && window.Utils.escapeHtml ? window.Utils.escapeHtml(s) : String(s == null ? '' : s); }
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+  function readPrefs() {
+    try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(PREF_KEY) || '{}')); }
+    catch (e) { return Object.assign({}, DEFAULTS); }
   }
-  function normalizeDate(v) {
-    if (!v) return '';
-    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? jalaliISO(v) : v;
+  function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) {} }
+  function toast(msg, type, opts) { if (window.UI && window.UI.toast) window.UI.toast(msg, type, opts); }
+  function hourNow() { return new Date().getHours(); }
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   }
-  function isHabitDueToday(h, date) {
-    if (!h.weekdays || !Array.isArray(h.weekdays) || h.weekdays.length === 7) return true;
-    return h.weekdays.includes(date.getDay());
-  }
-  function isCompleted(entry, habit) {
-    if (!entry) return false;
-    const goal = Number(habit.goal || 1);
-    if (habit.type === 'number') return Number(entry.value || 0) >= goal;
-    if (habit.type === 'timer') return Number(entry.seconds || 0) >= goal;
-    return !!entry.done;
+  function hasClass(id, cls) { var e = document.getElementById(id); return !!(e && e.classList.contains(cls)); }
+  function visible(el) {
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
   }
 
+  /* ---------- data (منبع حقیقت: Store) ---------- */
+  function emptyData() {
+    return { total: 0, done: 0, remaining: 0, allDone: false, hasAnyHabits: false, habitTotal: 0, habitDone: 0,
+      taskTotal: 0, taskDone: 0, currentStreak: 0, bestStreak: 0, level: 0, pct: 0, overdue: 0, hour: hourNow(), next: null };
+  }
   function getData() {
-    const safe = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
-    const habits = safe('pd_habits') || [];
-    const tasks = safe('pd_tasks') || [];
-    const logs = safe('pd_habit_logs') || {};
-    const todayJ = jalaliISO(isoDate(new Date()));
-    const now = new Date();
-
-    const dueHabits = habits.filter((h) => isHabitDueToday(h, now));
-    let doneHabits = 0;
-    dueHabits.forEach((h) => {
-      const e = logs[h.id];
-      if (e && e[todayJ] && isCompleted(e[todayJ], h)) doneHabits++;
+    var S = window.Store, C = window.Calendar;
+    if (!S || !C || !S.state) return emptyData();
+    var today = C.todayKey();
+    var habits = S.state.habits.filter(function (h) { return S.habitActiveOn(h, today) && S.habitExistedOn(h, today); });
+    var tasks = S.getTasksForDate(today);
+    var habitDone = 0, streak = 0, best = 0;
+    habits.forEach(function (h) { if (S.habitDone(h, today)) habitDone++; });
+    S.state.habits.forEach(function (h) {
+      var s = S.habitStreaks(h);
+      if (s.current > streak) streak = s.current;
+      if (s.best > best) best = s.best;
     });
-    const openTasks = tasks.filter((t) => !t.done && t.date && normalizeDate(t.date) === todayJ);
-    const doneTasks = tasks.filter((t) => t.done && normalizeDate(t.date) === todayJ).length;
-
-    const bestStreak = habits.reduce((m, h) => Math.max(m, Number(h.bestStreak || 0)), 0);
-    const currentStreak = habits.reduce((m, h) => Math.max(m, Number(h.streak || 0)), 0);
-    const total = dueHabits.length + openTasks.length;
-    const done = doneHabits + doneTasks;
-
+    var taskDone = 0;
+    tasks.forEach(function (t) { if (S.isTaskDoneOnDate(t, today)) taskDone++; });
+    var total = habits.length + tasks.length, done = habitDone + taskDone;
+    var overdue = S.state.tasks.filter(function (t) { return !S.isTaskRecurring(t) && !t.done && t.date && t.date < today; }).length;
+    var level = 0;
+    try { if (window.Game && window.Game.derive) level = window.Game.derive().level || 0; } catch (e) {}
+    var next = null;
+    for (var i = 0; i < tasks.length; i++) {
+      if (!S.isTaskDoneOnDate(tasks[i], today)) { next = { type: 'task', id: tasks[i].id, name: tasks[i].name }; break; }
+    }
+    if (!next) {
+      for (var j = 0; j < habits.length; j++) {
+        if (!S.habitDone(habits[j], today)) { next = { type: 'habit', id: habits[j].id, name: habits[j].name, kind: habits[j].type }; break; }
+      }
+    }
     return {
-      total, done,
-      remaining: Math.max(0, total - done),
-      allDone: total > 0 && done >= total,
-      bestStreak, currentStreak,
-      hasAnyHabits: habits.length > 0,
-      hour: now.getHours(),
+      total: total, done: done, remaining: Math.max(0, total - done),
+      allDone: total > 0 && done >= total, hasAnyHabits: S.state.habits.length > 0,
+      habitTotal: habits.length, habitDone: habitDone, taskTotal: tasks.length, taskDone: taskDone,
+      currentStreak: streak, bestStreak: best, level: level,
+      pct: S.dayScore(today).pct || 0, overdue: overdue, hour: hourNow(), next: next
     };
   }
 
   /* ---------- copy ---------- */
-
-  const toFa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
-
-  function greeting() {
-    const h = new Date().getHours();
-    if (h < 12) return 'صبح بخیر ☀️';
-    if (h < 18) return 'ظهر بخیر 🌤';
-    if (h < 22) return 'عصر بخیر 🌆';
-    return 'شب بخیر 🌙';
+  function greeting(h) {
+    if (h < 12) return L('صبح بخیر ☀️', 'Good morning ☀️');
+    if (h < 17) return L('ظهر بخیر 🌤', 'Good afternoon 🌤');
+    if (h < 22) return L('عصر بخیر 🌆', 'Good evening 🌆');
+    return L('شب بخیر 🌙', 'Good night 🌙');
+  }
+  function bucketOf(d) {
+    if (!d.hasAnyHabits && d.total === 0) return 'empty';
+    if (d.total === 0) return 'empty';
+    if (d.allDone) return d.hour < 12 ? 'done-morning' : 'done';
+    if ((d.hour >= 21 || d.hour < 4) && d.done === 0) return 'sharp';
+    if (d.hour >= 22 || d.hour < 5) return 'late';
+    if (d.overdue >= 3 && d.done === 0) return 'behind';
+    if (d.hour >= 18 && d.remaining <= 2 && d.currentStreak > 0) return 'streak-risk';
+    if (d.remaining === 1) return 'almost';
+    if (d.hour < 12) return 'morning';
+    if (d.hour < 17) return 'noon';
+    return 'evening';
+  }
+  function poolFor(b, d) {
+    var n = fa(d.remaining), s = fa(d.currentStreak), o = fa(d.overdue);
+    switch (b) {
+      case 'empty': return [L('هنوز عادتی نساختی. با یک قدم کوچک شروع کنیم؟', 'No habits yet. Start with one small step?')];
+      case 'done-morning': return [L('چه پرانرژی! امروز رو زود بستی.', 'So much energy — you finished early!'), L('صبحی طلاست؛ کارهای امروز تمومه.', 'Golden morning — today is done.')];
+      case 'done': return [L('آفرین! امروز کامل شد.', 'Nice! Today is complete.'), L('همه‌ش انجام شد. با خیال راحت استراحت کن.', 'All done. Rest easy.')];
+      case 'sharp': return [L('یه کاری بکن، این‌قدر تنبل نباش! حتی یک قدم کوچک.', 'Come on, do something — even one tiny step!'), L('امروز هنوز هیچی نبستی. بلند شو یکی رو تموم کن.', 'Nothing done today yet. Get up and close one.')];
+      case 'late': return [L('شب شده و ' + n + ' تا مونده. یکیش رو ببند و بخواب.', 'It is late and ' + n + ' left. Close one and rest.'), L('خسته‌ای؟ فقط یک قدم کوچک، بعد استراحت.', 'Tired? Just one small step, then rest.')];
+      case 'behind': return [L(o + ' کار عقب‌افتاده داری. امروز فقط یکی رو ببند.', o + ' overdue items. Just close one today.'), L('کوه نشه؛ از کوچک‌ترین شروع کن.', 'Do not let it pile up — start with the smallest.')];
+      case 'streak-risk': return [L('استریک ' + s + ' روزه در خطره! فقط ' + n + ' تا مونده.', 'Your ' + s + '-day streak is at risk! Only ' + n + ' left.'), L('حیفه زنجیره پاره شه؛ ' + n + ' قدم مونده.', 'Do not break the chain — ' + n + ' steps left.')];
+      case 'almost': return [L('فقط یکی مونده! تمومش کن.', 'Just one left — finish it!'), L('یک قدم تا روز کامل.', 'One step from a perfect day.')];
+      case 'morning': return [L('صبح بخیر! ' + n + ' تا برای امروز داری.', 'Good morning! ' + n + ' things for today.'), L('روز تازه شروع شده؛ از کوچک‌ترین شروع کن.', 'Fresh day — start with the smallest.')];
+      case 'noon': return [L(n + ' تا مونده. یکیش رو همین الان ببند.', n + ' left. Close one right now.'), L('نصف روز گذشته؛ ادامه بده.', 'Half the day is gone — keep going.')];
+      default: return [L('عصر شد؛ ' + n + ' تا مونده تا امروز کامل شه.', 'Evening — ' + n + ' left to complete today.'), L('قبل از شب یکی دیگه رو ببند.', 'Close one more before night.')];
+    }
   }
 
-  function pickMessage(d) {
-    let pool;
-    if (!d.hasAnyHabits) pool = ['سلام! هنوز عادتی نساختی.', 'بریم اولین عادتت رو بسازیم؟'];
-    else if (d.allDone) pool = ['آفرین! امروز رو ترکوندی 🎉', 'همه چی انجام شد. استراحت کن.'];
-    else if (d.hour >= 22) pool = ['شب شده، فقط %n تا مونده.', 'خسته‌ای؟ فردا هم فرصت هست.'];
-    else if (d.currentStreak > 0 && d.remaining <= 2) pool = ['استریکت در خطره! %n تا مونده.', 'فقط %n قدم تا نسوختن استریک.'];
-    else pool = ['%n کار مونده تا امروز کامل بشه.', 'بریم %n تای دیگه رو ببندیم؟'];
-    return pool[Math.floor(Math.random() * pool.length)].replace('%n', toFa(d.remaining));
+  /* ---------- dom ---------- */
+  function panelHTML() {
+    return '' +
+      '<div class="tiko-widget__head">' +
+        '<span class="tiko-widget__greeting" data-w="greet"></span>' +
+        '<button type="button" class="tiko-widget__close" data-wid="close" aria-label="' + L('بستن', 'Close') + '">✕</button>' +
+      '</div>' +
+      '<p class="tiko-widget__message" data-w="msg"></p>' +
+      '<div class="tiko-widget__stats">' +
+        '<div class="tiko-widget__stat"><b data-w="streak">۰</b><span>' + L('استریک', 'Streak') + '</span></div>' +
+        '<div class="tiko-widget__stat"><b data-w="left">۰/۰</b><span>' + L('مانده', 'Left') + '</span></div>' +
+        '<div class="tiko-widget__stat" data-w="levelBox" hidden><b data-w="level">۱</b><span>' + L('سطح', 'Level') + '</span></div>' +
+      '</div>' +
+      '<div class="tiko-widget__next">' +
+        '<span class="tiko-widget__next-name" data-w="nextName"></span>' +
+        '<button type="button" class="tiko-widget__btn tiko-widget__btn--primary" data-wid="next" data-w="nextBtn"></button>' +
+      '</div>' +
+      '<button type="button" class="tiko-widget__btn tiko-widget__btn--wide" data-wid="today">' + L('دیدن کارهای امروز', 'See today') + '</button>' +
+      '<div class="tiko-widget__row">' +
+        '<label><input type="checkbox" data-w="remindOn"><span>' + L('یادآوری روزانه', 'Daily reminder') + '</span></label>' +
+        '<input type="time" class="tiko-widget__time" data-w="remindTime" dir="ltr" aria-label="' + L('ساعت یادآوری', 'Reminder time') + '">' +
+      '</div>' +
+      '<p class="tiko-widget__note" data-w="remindNote" hidden></p>' +
+      '<div data-w="installRow" hidden>' +
+        '<button type="button" class="tiko-widget__btn tiko-widget__btn--wide" data-wid="install">' + L('نصب روی گوشی 📲', 'Install on phone 📲') + '</button>' +
+        '<button type="button" class="tiko-widget__btn tiko-widget__btn--link" data-wid="install-later">' + L('بعداً', 'Later') + '</button>' +
+      '</div>' +
+      '<div class="tiko-widget__snooze" data-w="snoozeRow">' +
+        '<span class="tiko-widget__snooze-label">' + L('ساکت شو:', 'Quiet for:') + '</span>' +
+        '<button type="button" class="tiko-widget__btn" data-wid="snooze-1h">' + L('۱ ساعت', '1 hour') + '</button>' +
+        '<button type="button" class="tiko-widget__btn" data-wid="snooze-day">' + L('تا فردا', 'Tomorrow') + '</button>' +
+      '</div>' +
+      '<div class="tiko-widget__snooze" data-w="wakeRow" hidden>' +
+        '<button type="button" class="tiko-widget__btn" data-wid="wake">' + L('الان برگرد', 'Back now') + '</button>' +
+      '</div>' +
+      '<details class="tiko-widget__settings">' +
+        '<summary>' + L('تنظیمات', 'Settings') + '</summary>' +
+        '<div class="tiko-widget__row"><label><input type="checkbox" data-w="quiet"><span>' + L('ساعات سکوت (۲۳ تا ۷)', 'Quiet hours (23–07)') + '</span></label></div>' +
+        '<div class="tiko-widget__row"><label><input type="checkbox" data-w="badge"><span>' + L('نشانِ تعداد روی آیکون', 'Badge on app icon') + '</span></label></div>' +
+        '<button type="button" class="tiko-widget__btn tiko-widget__btn--wide" data-wid="tools">' + L('تنظیمات کامل', 'Full settings') + '</button>' +
+        '<button type="button" class="tiko-widget__btn tiko-widget__btn--link" data-wid="hide">' + L('پنهان کردن ویجت', 'Hide widget') + '</button>' +
+        '<p class="tiko-widget__note">' + L('اطلاعاتت روی همین دستگاه می‌ماند.', 'Your data stays on this device.') + '</p>' +
+      '</details>';
   }
 
-  /* ---------- app-icon badge ---------- */
-
-  async function syncBadge() {
-    const p = loadPrefs();
-    const d = getData();
-    try {
-      if (p.badge && d.remaining > 0 && 'setAppBadge' in navigator) await navigator.setAppBadge(d.remaining);
-      else if ('clearAppBadge' in navigator) await navigator.clearAppBadge();
-    } catch {}
+  function build() {
+    root = document.getElementById(ROOT_ID);
+    if (!root) {
+      root = document.createElement('div');
+      root.id = ROOT_ID;
+      root.className = 'tiko-widget';
+      document.body.appendChild(root);
+    }
+    root.innerHTML =
+      '<div class="tiko-widget__peek" data-w="peek" aria-hidden="true"></div>' +
+      '<div class="tiko-widget__panel" id="' + ROOT_ID + '-panel" role="dialog" aria-label="' + L('ویجت تیکوچی', 'TikoChi widget') + '">' + panelHTML() + '</div>' +
+      '<button type="button" class="tiko-widget__bubble" data-w="bubble" aria-expanded="false" aria-controls="' + ROOT_ID + '-panel" aria-label="' + L('ویجت تیکوچی', 'TikoChi widget') + '">' +
+        '<svg class="tiko-widget__ring" viewBox="0 0 100 100" aria-hidden="true">' +
+          '<circle cx="50" cy="50" r="47" fill="none" stroke="rgba(148,163,184,.22)" stroke-width="3"></circle>' +
+          '<circle data-w="ringFg" cx="50" cy="50" r="47" fill="none" stroke="var(--accent,#8b5cf6)" stroke-width="3" stroke-linecap="round" stroke-dasharray="295.3" stroke-dashoffset="295.3" transform="rotate(-90 50 50)"></circle>' +
+        '</svg>' +
+        '<span class="tiko-widget__char" data-w="char"></span>' +
+        '<span class="tiko-widget__mini-count" data-w="miniCount"></span>' +
+        '<span class="tiko-widget__badge" data-w="badge" hidden></span>' +
+      '</button>';
+    refs = {};
+    root.querySelectorAll('[data-w]').forEach(function (n) { refs[n.getAttribute('data-w')] = n; });
+    if (refs.char) refs.char.innerHTML = window.TikoFlame ? window.TikoFlame.render(emptyData()) : '<span style="font-size:30px">🔥</span>';
   }
 
-  /* ---------- notifications ---------- */
-
-  function diagnoseNotif() {
-    if (typeof window === 'undefined') return { ok: false, reason: 'no-window' };
-    if (!('Notification' in window)) return { ok: false, reason: 'no-api' };
-    if (!window.isSecureContext) return { ok: false, reason: 'not-secure' };
-    return { ok: true, reason: 'ready', permission: Notification.permission };
+  /* ---------- placement ---------- */
+  function measureSafe() {
+    var p = document.createElement('div');
+    p.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;left:0;top:0;width:0;height:0;' +
+      'padding-top:env(safe-area-inset-top);padding-right:env(safe-area-inset-right);' +
+      'padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);';
+    document.body.appendChild(p);
+    var cs = getComputedStyle(p);
+    safe = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+    p.remove();
   }
-
-  async function requestNotifPermission() {
-    const d = diagnoseNotif();
-    if (!d.ok) return d.reason;
-    if (Notification.permission === 'granted') return 'granted';
-    if (Notification.permission === 'denied') return 'denied';
-    return await Notification.requestPermission();
+  function obstacles() {
+    var out = [];
+    ['.mobile-nav', '#mobileFab', '#fabMenu', '.wave-toggle-btn', '.anim-bg-toggle', '#installBanner', '.mobile-header'].forEach(function (sel) {
+      var e = document.querySelector(sel);
+      if (visible(e)) out.push(e.getBoundingClientRect());
+    });
+    return out;
   }
-
-  function todayKey() {
-    const d = new Date();
-    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  function overlap(a, list) {
+    var t = 0;
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      var w = Math.min(a.x + a.w, b.right) - Math.max(a.x, b.left);
+      var h = Math.min(a.y + a.h, b.bottom) - Math.max(a.y, b.top);
+      if (w > 0 && h > 0) t += w * h;
+    }
+    return t;
   }
-  const sentToday = () => { try { return localStorage.getItem(SENT_KEY) === todayKey(); } catch { return false; } };
-  const markSent = () => { try { localStorage.setItem(SENT_KEY, todayKey()); } catch {} };
-
-  async function pushNotification(title, body) {
-    const d = diagnoseNotif();
-    if (!d.ok || Notification.permission !== 'granted') return;
-    try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
-        if (reg && reg.showNotification) {
-          await reg.showNotification(title, { body, icon: '/assets/icons/icon-192.png', tag: 'tiko-widget-reminder' });
-          return;
-        }
+  function defaultSpot() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var obs = obstacles(), cands = [];
+    var sb = document.getElementById('sidebar');
+    if (visible(sb)) {
+      var r = sb.getBoundingClientRect();
+      if (r.width >= 140 && r.left < vw * 0.5) {
+        var footer = sb.querySelector('.sidebar-footer');
+        var fy = footer && visible(footer) ? footer.getBoundingClientRect().top : vh - 150;
+        cands.push({ x: r.left + (r.width - SIZE) / 2, y: fy - SIZE - 18 });
       }
-    } catch {}
-    try { new Notification(title, { body, icon: '/assets/icons/icon-192.png' }); } catch {}
+    }
+    function bottomSlot(rightSide) {
+      var x = rightSide ? vw - safe.r - GAP - SIZE : safe.l + GAP;
+      var top = vh - safe.b - GAP;
+      obs.forEach(function (b) {
+        var near = rightSide ? (b.right > vw - SIZE - 90) : (b.left < SIZE + 90);
+        if (near && b.top < top && b.bottom > vh * 0.45) top = Math.min(top, b.top - GAP);
+      });
+      return { x: x, y: top - SIZE };
+    }
+    cands.push(bottomSlot(true));
+    cands.push(bottomSlot(false));
+    var best = cands[0], bestScore = Infinity;
+    cands.forEach(function (c) {
+      var box = { x: c.x, y: c.y, w: SIZE, h: SIZE };
+      var score = overlap(box, obs) + (c.y < safe.t + GAP ? 1e6 : 0);
+      if (score < bestScore) { bestScore = score; best = c; }
+    });
+    return best;
+  }
+  function applyPos(x, y) {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    x = clamp(x, safe.l + 6, Math.max(safe.l + 6, vw - safe.r - SIZE - 6));
+    y = clamp(y, safe.t + 6, Math.max(safe.t + 6, vh - safe.b - MINI_H - 6));
+    root.style.left = Math.round(x) + 'px';
+    root.style.top = Math.round(y) + 'px';
+    placePanel(x, y);
+  }
+  function placePanel(x, y) {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var pw = Math.min(272, vw - 24);
+    root.classList.toggle('is-side-left', x + SIZE / 2 < vw / 2);
+    var above = y - safe.t - GAP;
+    if (above >= 300) { root.classList.remove('is-below', 'is-side'); return; }
+    var below = vh - safe.b - (y + SIZE) - GAP;
+    if (below >= 300) { root.classList.add('is-below'); root.classList.remove('is-side'); return; }
+    root.classList.add('is-side'); root.classList.remove('is-below');
+    if (refs.panel) refs.panel.style.maxWidth = pw + 'px';
+  }
+  function savePos() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var x = parseFloat(root.style.left) || 0, y = parseFloat(root.style.top) || 0;
+    prefs.pos = {
+      xr: vw > SIZE ? x / (vw - SIZE) : 0,
+      yr: vh > SIZE ? y / (vh - SIZE) : 0
+    };
+    savePrefs();
+  }
+  function relayout(force) {
+    if (!root) return;
+    var sb = document.getElementById('sidebar');
+    var nav = document.querySelector('.mobile-nav');
+    var fab = document.getElementById('mobileFab');
+    var sig = [window.innerWidth, window.innerHeight, sb ? Math.round(sb.getBoundingClientRect().width) : 0,
+      nav && visible(nav) ? Math.round(nav.getBoundingClientRect().height) : 0,
+      fab && visible(fab) ? Math.round(fab.getBoundingClientRect().top) : 0].join('|');
+    if (!force && sig === lastLayoutSig) return;
+    lastLayoutSig = sig;
+    measureSafe();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    if (prefs.pos && typeof prefs.pos.xr === 'number') {
+      applyPos(prefs.pos.xr * (vw - SIZE), prefs.pos.yr * (vh - SIZE));
+    } else {
+      var s = defaultSpot();
+      applyPos(s.x, s.y);
+    }
   }
 
-  async function checkAndNotify(force) {
-    const p = loadNotif();
-    if (!p.enabled) return;
-    if (!force && sentToday()) return;
-    const parts = String(p.time || '20:00').split(':');
-    const now = new Date();
-    const target = new Date(now);
-    target.setHours(Number(parts[0]) || 0, Number(parts[1]) || 0, 0, 0);
-    const diff = now - target;
-    if (!force && (diff < 0 || diff > 5 * 60000)) return;
-    const d = getData();
-    if (!d.hasAnyHabits) return;
-    if (p.onlyIfIncomplete && d.allDone) return;
-    const body = d.remaining === 0
-      ? 'همه کارهای امروز انجام شد. آفرین!'
-      : 'هنوز ' + toFa(d.remaining) + ' کار تا پایان امروز باقی است.' +
-        (d.currentStreak > 0 ? ' استریکت ' + toFa(d.currentStreak) + ' روزه است.' : '') +
-        ' همین حالا یک قدم کوچک بردار.';
-    await pushNotification('یادآوری تیکوچی', body);
-    markSent();
+  /* ---------- open / close ---------- */
+  function openPanel() {
+    if (isOpen) return;
+    isOpen = true;
+    root.classList.add('is-open');
+    setMini(false);
+    hidePeek();
+    if (refs.bubble) refs.bubble.setAttribute('aria-expanded', 'true');
+    refresh();
+  }
+  function closePanel() {
+    if (!isOpen) return;
+    isOpen = false;
+    root.classList.remove('is-open');
+    if (refs.bubble) refs.bubble.setAttribute('aria-expanded', 'false');
+  }
+  function setMini(on) {
+    if (!root || mini === on || isOpen) return;
+    mini = on;
+    root.classList.toggle('is-mini', on);
   }
 
-  let timerId = null;
-  function startScheduler() {
-    stopScheduler();
-    timerId = setInterval(() => { checkAndNotify(false); syncBadge(); }, 60000);
-    checkAndNotify(false);
+  /* ---------- peek ---------- */
+  function showPeek(text) {
+    if (!refs.peek) return;
+    refs.peek.textContent = text;
+    root.classList.add('is-peek');
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(hidePeek, 6500);
   }
-  function stopScheduler() { if (timerId) clearInterval(timerId); timerId = null; }
-
-  /* ---------- install ---------- */
-
-  let deferredPrompt = null;
-  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-
-  async function runInstall() {
-    if (isStandalone()) return;
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      render();
+  function hidePeek() { if (root) root.classList.remove('is-peek'); clearTimeout(peekTimer); }
+  function maybePeek(d) {
+    if (!root || blocked || isOpen || mini) return;
+    if (prefs.enabled === false || isSnoozed() || inQuiet(d.hour)) return;
+    var key = (window.Calendar ? window.Calendar.todayKey() : new Date().toDateString());
+    var stored = '';
+    try { stored = localStorage.getItem(PEEK_KEY) || ''; } catch (e) {}
+    if (d.allDone) {
+      if (stored === key + ':done') return;
+      try { localStorage.setItem(PEEK_KEY, key + ':done'); } catch (e) {}
+      showPeek(lastText);
       return;
     }
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    const text = isIOS
-      ? 'در مرورگر، دکمه اشتراک‌گذاری را بزن و «افزودن به صفحه اصلی» را انتخاب کن.'
-      : 'منوی مرورگر را باز کن و «نصب برنامه» یا «افزودن به صفحه اصلی» را بزن.';
-    if (window.TikoModal && window.TikoModal.open) window.TikoModal.open('نصب تیکوچی روی گوشی', '<p style="line-height:1.8">' + text + '</p>');
-    else alert('نصب تیکوچی روی گوشی\n' + text);
+    if (stored || !d.hasAnyHabits || d.remaining === 0) return;
+    try { localStorage.setItem(PEEK_KEY, key); } catch (e) {}
+    showPeek(lastText);
   }
 
-  /* ---------- positioning ---------- */
+  /* ---------- state helpers ---------- */
+  function isSnoozed() { return Number(prefs.snoozeUntil || 0) > Date.now(); }
+  function inQuiet(h) {
+    if (!prefs.quiet) return false;
+    var a = Number(prefs.quietFrom), b = Number(prefs.quietTo);
+    return a > b ? (h >= a || h < b) : (h >= a && h < b);
+  }
+  function isBlocked() {
+    if (hasClass('modalOverlay', 'active')) return true;
+    if (hasClass('sidebar', 'open')) return true;
+    if (hasClass('fabMenu', 'open')) return true;
+    if (document.querySelector('.form-card.open')) return true;
+    var vv = window.visualViewport;
+    if (vv && window.innerHeight - vv.height > 140) return true;
+    return false;
+  }
+  function syncBadge(d) {
+    try {
+      if (!('setAppBadge' in navigator)) return;
+      if (prefs.badge && prefs.enabled !== false && !isSnoozed() && d.remaining > 0) navigator.setAppBadge(d.remaining);
+      else if ('clearAppBadge' in navigator) navigator.clearAppBadge();
+    } catch (e) {}
+  }
 
-  let root = null;
-
-  function applyPosition() {
+  /* ---------- refresh ---------- */
+  function refresh() {
     if (!root) return;
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const sb = document.getElementById('sidebar');
-    const footer = document.querySelector('.sidebar-footer');
-    let sr = null;
-    if (sb) {
-      const r = sb.getBoundingClientRect();
-      if (r.width > 0 && r.left < vw && r.right > 0) sr = r;
+    blocked = isBlocked();
+    var d = getData();
+    var snoozed = isSnoozed(), quiet = inQuiet(d.hour);
+    root.classList.toggle('is-hidden', prefs.enabled === false || blocked);
+    root.classList.toggle('is-snoozed', snoozed);
+    root.classList.toggle('is-alldone', d.allDone);
+    var urgent = !snoozed && !quiet && !d.allDone && d.remaining > 0 &&
+      ((d.hour >= 21 && d.done === 0) || (d.hour >= 18 && d.remaining <= 2 && d.currentStreak > 0));
+    root.classList.toggle('is-urgent', urgent && !reduceMotion);
+    if (prefs.enabled === false || blocked) return;
+
+    var sig = [d.remaining, d.currentStreak, d.hour, d.allDone].join('|');
+    if (sig !== lastSig) {
+      lastSig = sig;
+      if (refs.char) refs.char.innerHTML = window.TikoFlame ? window.TikoFlame.render(d) : '<span style="font-size:30px">🔥</span>';
     }
 
-    let bottom, right;
-    if (sr) {
-      const fr = footer ? footer.getBoundingClientRect() : null;
-      bottom = fr ? Math.max(20, vh - fr.top + 14) : 230;
-      right = Math.max(12, vw - sr.right + Math.round((sr.width - SIZE) / 2));
+    var bucket = bucketOf(d);
+    if (bucket !== lastBucket) { lastBucket = bucket; bucketTurn++; }
+    var pool = poolFor(bucket, d);
+    lastText = pool[(Math.abs(bucketTurn) + new Date().getDate()) % pool.length];
+
+    if (refs.greet) refs.greet.textContent = greeting(d.hour);
+    if (refs.msg) refs.msg.textContent = lastText;
+    if (refs.miniCount) refs.miniCount.textContent = d.allDone ? '✓' : fa(d.remaining);
+    if (refs.badge) {
+      refs.badge.textContent = fa(d.remaining);
+      refs.badge.hidden = !(d.remaining > 0 && !d.allDone);
+    }
+    if (refs.ringFg) {
+      var C = 2 * Math.PI * 47;
+      refs.ringFg.setAttribute('stroke-dasharray', C.toFixed(1));
+      refs.ringFg.setAttribute('stroke-dashoffset', (C - clamp(d.pct, 0, 1) * C).toFixed(1));
+    }
+    if (refs.streak) refs.streak.textContent = fa(d.currentStreak);
+    if (refs.left) refs.left.textContent = fa(d.remaining) + '/' + fa(d.total);
+    if (refs.levelBox) refs.levelBox.hidden = !d.level;
+    if (refs.level && d.level) refs.level.textContent = fa(d.level);
+    if (refs.nextName) refs.nextName.textContent = d.next ? d.next.name : L('همهٔ کارهای امروز انجام شد ✓', 'All done for today ✓');
+    if (refs.nextBtn) {
+      refs.nextBtn.disabled = !d.next;
+      refs.nextBtn.textContent = d.next && d.next.kind === 'timer' ? L('شروع تایمر', 'Start timer') : L('انجام دادم ✓', 'Done ✓');
+    }
+    if (refs.snoozeRow) refs.snoozeRow.hidden = snoozed;
+    if (refs.wakeRow) refs.wakeRow.hidden = !snoozed;
+    if (refs.installRow) refs.installRow.hidden = isStandalone() || (Date.now() - Number(prefs.installDismissedAt || 0) < 6048e5);
+    if (refs.quiet) refs.quiet.checked = !!prefs.quiet;
+    if (refs.badgeToggle) refs.badgeToggle.checked = !!prefs.badge;
+    syncReminder();
+    syncBadge(d);
+  }
+  function refreshSoon() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 180); }
+
+  function syncReminder() {
+    var N = window.TikoWidgetNotifications;
+    if (!refs.remindOn) return;
+    if (!N) { refs.remindOn.checked = false; refs.remindOn.disabled = true; return; }
+    var p = N.loadPrefs(), diag = N.diagnose();
+    refs.remindOn.disabled = !diag.ok || diag.permission === 'denied';
+    refs.remindOn.checked = !!p.enabled;
+    if (refs.remindTime) {
+      if (document.activeElement !== refs.remindTime) refs.remindTime.value = p.time || '20:00';
+      refs.remindTime.disabled = !p.enabled || refs.remindOn.disabled;
+    }
+    var note = '';
+    if (!diag.ok) note = L('این مرورگر اعلان ندارد.', 'This browser has no notifications.');
+    else if (diag.permission === 'denied') note = L('اعلان بسته است؛ از تنظیمات مرورگر بازش کن.', 'Notifications are blocked; enable them in browser settings.');
+    if (refs.remindNote) { refs.remindNote.textContent = note; refs.remindNote.hidden = !note; }
+  }
+
+  /* ---------- actions ---------- */
+  function doNext() {
+    var d = getData(), S = window.Store;
+    if (!d.next || !S) return;
+    if (d.next.type === 'task') {
+      S.toggleTaskOnDate(d.next.id, window.Calendar.todayKey());
     } else {
-      bottom = 128;
-      right = 14;
-    }
-    root.style.bottom = bottom + 'px';
-    root.style.right = right + 'px';
-    root.style.left = 'auto';
-
-    const panel = root.querySelector('.tiko-widget__panel');
-    if (!panel) return;
-    const above = vh - bottom - SIZE - 12;
-    if (above >= 260) {
-      panel.style.top = 'auto';
-      panel.style.bottom = (SIZE + 10) + 'px';
-      panel.style.right = '0';
-      panel.style.left = 'auto';
-      panel.style.transformOrigin = 'bottom right';
-      panel.style.maxHeight = Math.min(440, above) + 'px';
-      panel.style.maxWidth = Math.max(180, Math.min(250, vw - 32)) + 'px';
-    } else {
-      const sideSpace = vw - right - SIZE - 24;
-      panel.style.top = 'auto';
-      panel.style.bottom = '0';
-      panel.style.right = (SIZE + 12) + 'px';
-      panel.style.left = 'auto';
-      panel.style.transformOrigin = 'bottom right';
-      panel.style.maxHeight = Math.min(440, vh - bottom - 16) + 'px';
-      panel.style.maxWidth = Math.max(160, Math.min(250, sideSpace)) + 'px';
-    }
-  }
-
-  /* ---------- ui ---------- */
-
-  let bubble = null, isOpen = false;
-
-  function ensureRoot() {
-    if (root) return root;
-    root = document.createElement('div');
-    root.id = BUBBLE_ID;
-    root.className = 'tiko-widget';
-    root.setAttribute('aria-label', 'ویجت تیکو');
-    document.body.appendChild(root);
-    /* Delegated once: innerHTML rebuilds must not stack listeners. */
-    root.addEventListener('click', onRootClick);
-    root.addEventListener('change', onRootChange);
-    return root;
-  }
-
-  function phoneSectionHtml() {
-    const p = loadPrefs();
-    const n = loadNotif();
-    const diag = diagnoseNotif();
-    const canRemind = diag.ok && diag.permission !== 'denied';
-    const badgeSupported = 'setAppBadge' in navigator;
-
-    let note = '';
-    if (!badgeSupported && !canRemind) note = 'این مرورگر نشان آیکون و اعلان را پشتیبانی نمی‌کند.';
-    else if (!badgeSupported) note = 'نشانِ تعداد روی آیکون در این مرورگر نیست؛ یادآوری کار می‌کند.';
-    else if (diag.reason === 'not-secure') note = 'اعلان فقط روی آدرس اینترنتی امن کار می‌کند، نه فایل محلی.';
-    else if (diag.ok && diag.permission === 'denied') note = 'دسترسی اعلان بسته شده؛ از تنظیمات مرورگر بازش کن.';
-
-    const installRow = isStandalone()
-      ? '<div class="tiko-widget__installed">روی دستگاه نصب شده ✓</div>'
-      : '<button class="tiko-widget__install-btn" data-widget-action="install">نصب روی گوشی 📲</button>' +
-        '<button class="tiko-widget__dismiss" data-widget-action="dismiss-install">بعداً</button>';
-
-    return '<div class="tiko-widget__phone">' +
-      '<div class="tiko-widget__phone-title">روی گوشیِ تو</div>' +
-      installRow +
-      '<div class="tiko-widget__row"><label><input type="checkbox" id="widgetBadgeToggle" ' + (p.badge ? 'checked' : '') + (badgeSupported ? '' : ' disabled') + '> نشانِ تعداد روی آیکون</label></div>' +
-      '<div class="tiko-widget__row"><label><input type="checkbox" id="widgetRemindToggle" ' + (n.enabled ? 'checked' : '') + (canRemind ? '' : ' disabled') + '> یادآوری روزانه</label>' +
-      '<input type="time" class="tiko-widget__time" id="widgetRemindTime" value="' + (n.time || '20:00') + '" dir="ltr" ' + (n.enabled && canRemind ? '' : 'disabled') + ' aria-label="ساعت یادآوری"></div>' +
-      '<div class="tiko-widget__row"><label><input type="checkbox" id="widgetRemindOnly" ' + (n.onlyIfIncomplete ? 'checked' : '') + '> فقط اگر کارها مانده بود</label></div>' +
-      (note ? '<p class="widget-note">' + note + '</p>' : '') +
-      '</div>';
-  }
-
-  function render() {
-    if (!loadPrefs().enabled) { hide(); return; }
-    const d = getData();
-    const urgent = !d.allDone && d.currentStreak > 0 && d.remaining <= 2 && d.hour >= 18;
-
-    root = ensureRoot();
-    root.classList.toggle('is-urgent', urgent);
-    root.classList.remove('is-hidden');
-
-    const svg = window.TikoFlame ? window.TikoFlame.render(d) : '<span style="font-size:32px">🔥</span>';
-
-    root.innerHTML =
-      '<div class="tiko-widget__panel" id="' + BUBBLE_ID + '-panel" role="region" aria-label="وضعیت امروز">' +
-        '<div class="tiko-widget__greeting">' + greeting() + '</div>' +
-        '<div class="tiko-widget__message">' + pickMessage(d) + '</div>' +
-        '<div class="tiko-widget__stats">' +
-          '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">استریک</span><span class="tiko-widget__stat-value">' + toFa(d.currentStreak) + '🔥</span></div>' +
-          '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">بهترین</span><span class="tiko-widget__stat-value">' + toFa(d.bestStreak) + '</span></div>' +
-          '<div class="tiko-widget__stat"><span class="tiko-widget__stat-label">مانده</span><span class="tiko-widget__stat-value">' + toFa(d.remaining) + '/' + toFa(d.total) + '</span></div>' +
-        '</div>' +
-        phoneSectionHtml() +
-      '</div>' +
-      '<button class="tiko-widget__bubble" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-controls="' + BUBBLE_ID + '-panel" aria-label="باز کردن ویجت تیکو">' + svg + '</button>';
-
-    bubble = root.querySelector('.tiko-widget__bubble');
-    bubble.addEventListener('click', toggle);
-    applyPosition();
-    syncBadge();
-  }
-
-  function toggle() {
-    isOpen = !isOpen;
-    root.classList.toggle('is-open', isOpen);
-    bubble.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    applyPosition();
-  }
-
-  function onRootClick(e) {
-    const a = e.target.dataset ? e.target.dataset.widgetAction : null;
-    if (a === 'install') runInstall();
-    else if (a === 'dismiss-install') {
-      const p = loadPrefs(); p.installDismissedAt = Date.now(); savePrefs(p);
-      e.target.remove();
-    }
-  }
-
-  async function onRootChange(e) {
-    const id = e.target.id;
-    if (id === 'widgetBadgeToggle') {
-      const p = loadPrefs(); p.badge = !!e.target.checked; savePrefs(p);
-      syncBadge();
-    } else if (id === 'widgetRemindToggle') {
-      const n = loadNotif();
-      n.enabled = !!e.target.checked;
-      if (n.enabled) {
-        const perm = await requestNotifPermission();
-        if (perm !== 'granted') n.enabled = false;
+      var h = S.state.habits.find(function (x) { return String(x.id) === String(d.next.id); });
+      if (!h) return;
+      if (h.type === 'checkbox') S.toggleHabitCheck(h.id);
+      else if (h.type === 'number') S.bumpHabit(h.id, 1);
+      else {
+        S.startTimer(h.id);
+        if (window.App && window.App.switchTab) window.App.switchTab('habits');
+        closePanel();
       }
-      saveNotif(n);
-      if (n.enabled) startScheduler(); else stopScheduler();
-      render();
-    } else if (id === 'widgetRemindTime') {
-      const n = loadNotif(); n.time = e.target.value || '20:00'; saveNotif(n);
-      if (n.enabled) startScheduler();
-    } else if (id === 'widgetRemindOnly') {
-      const n = loadNotif(); n.onlyIfIncomplete = !!e.target.checked; saveNotif(n);
+    }
+    if (window.App && window.App.renderAll) window.App.renderAll();
+    refresh();
+    toast(L('ثبت شد ✓', 'Saved ✓'), 'success', { duration: 1600 });
+  }
+  function snooze(ms) {
+    prefs.snoozeUntil = Date.now() + ms;
+    savePrefs(); closePanel(); refresh();
+    toast(L('باشه، فعلاً ساکت می‌شم.', 'Okay, staying quiet for now.'), 'info', { duration: 2600 });
+  }
+  function untilMorning() {
+    var t = new Date();
+    if (t.getHours() >= 7) t.setDate(t.getDate() + 1);
+    t.setHours(7, 0, 0, 0);
+    return Math.max(6e4, t.getTime() - Date.now());
+  }
+  function onAction(e) {
+    var el = e.target.closest ? e.target.closest('[data-wid]') : null;
+    if (!el) return;
+    var id = el.getAttribute('data-wid');
+    if (id === 'close') { closePanel(); if (refs.bubble) refs.bubble.focus(); }
+    else if (id === 'next') doNext();
+    else if (id === 'today') { closePanel(); if (window.App && window.App.switchTab) window.App.switchTab('today'); }
+    else if (id === 'tools') { closePanel(); if (window.App && window.App.openToolsModal) window.App.openToolsModal(); }
+    else if (id === 'snooze-1h') snooze(36e5);
+    else if (id === 'snooze-day') snooze(untilMorning());
+    else if (id === 'wake') { prefs.snoozeUntil = 0; savePrefs(); refresh(); }
+    else if (id === 'install') {
+      window.dispatchEvent(new CustomEvent('tiko:widget-install-request'));
+      if (!window.TikoWidgetInstall && window.InstallPrompt) window.InstallPrompt.promptInstall();
+    }
+    else if (id === 'install-later') { prefs.installDismissedAt = Date.now(); savePrefs(); refresh(); }
+    else if (id === 'hide') {
+      disable();
+      toast(L('ویجت پنهان شد.', 'Widget hidden.'), 'info', {
+        duration: 8000,
+        action: { label: L('برگردان', 'Undo'), onClick: enable }
+      });
+    }
+  }
+  function onChange(e) {
+    var t = e.target, w = t.getAttribute && t.getAttribute('data-w');
+    if (w === 'quiet') { prefs.quiet = !!t.checked; savePrefs(); refresh(); return; }
+    if (w === 'badge') { prefs.badge = !!t.checked; savePrefs(); syncBadge(getData()); return; }
+    var N = window.TikoWidgetNotifications;
+    if (!N) return;
+    if (w === 'remindOn') {
+      if (!t.checked) { N.disable(); refresh(); return; }
+      var p = N.requestPermission();
+      Promise.resolve(p).then(function (res) {
+        if (res === 'granted') N.enable((refs.remindTime && refs.remindTime.value) || N.loadPrefs().time || '20:00');
+        else { t.checked = false; toast(L('بدون اجازهٔ اعلان، یادآوری ممکن نیست.', 'Notifications permission is needed.'), 'info', { duration: 5000 }); }
+        refresh();
+      });
+    } else if (w === 'remindTime') {
+      var np = N.loadPrefs(); np.time = t.value || '20:00'; N.savePrefs(np);
+      if (np.enabled) N.startScheduler();
     }
   }
 
+  /* ---------- drag ---------- */
+  function onDown(e) {
+    if (e.button != null && e.button !== 0) return;
+    suppressClick = false;
+    dragging = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: parseFloat(root.style.left) || 0, y: parseFloat(root.style.top) || 0, moved: false };
+    try { refs.bubble.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  function onMove(e) {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    var dx = e.clientX - dragging.sx, dy = e.clientY - dragging.sy;
+    if (!dragging.moved && Math.abs(dx) + Math.abs(dy) < 7) return;
+    if (!dragging.moved) { dragging.moved = true; root.classList.add('is-dragging'); hidePeek(); closePanel(); }
+    applyPos(dragging.x + dx, dragging.y + dy);
+    e.preventDefault();
+  }
+  function onUp(e) {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    var moved = dragging.moved;
+    dragging = null;
+    root.classList.remove('is-dragging');
+    try { refs.bubble.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (moved) { suppressClick = true; savePos(); lastLayoutSig = ''; }
+  }
+
+  /* ---------- timers ---------- */
+  function tick() {
+    if (document.hidden) return;
+    var key = window.Calendar ? window.Calendar.todayKey() : new Date().toDateString();
+    var h = hourNow();
+    if (key !== lastDay) { lastDay = key; lastSig = ''; lastBucket = ''; refresh(); return; }
+    if (h !== lastHour) { lastHour = h; refresh(); return; }
+    if (isBlocked() !== blocked) refresh();
+  }
+  function startTick() { stopTick(); tickTimer = setInterval(tick, 60000); }
+  function stopTick() { if (tickTimer) clearInterval(tickTimer); tickTimer = null; }
+
+  /* ---------- public ---------- */
+  function enable() { prefs.enabled = true; savePrefs(); refresh(); relayout(true); }
+  function disable() { prefs.enabled = false; savePrefs(); closePanel(); hidePeek(); refresh(); syncBadge(emptyData()); }
+  function isEnabled() { return prefs.enabled !== false; }
   function hide() { if (root) root.classList.add('is-hidden'); }
-  function enable() { const p = loadPrefs(); p.enabled = true; savePrefs(p); render(); }
-  function disable() { const p = loadPrefs(); p.enabled = false; savePrefs(p); hide(); syncBadge(); }
-  const isEnabled = () => loadPrefs().enabled !== false;
-
-  /* ---------- boot ---------- */
-
-  let resizeTimer = null;
 
   function init() {
-    render();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); syncBadge(); } });
-    window.addEventListener('storage', (e) => { if (e.key && e.key.indexOf('pd_') === 0) { render(); syncBadge(); } });
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(applyPosition, 150);
+    if (booted) return;
+    if (!window.Store || !window.Calendar) { setTimeout(init, 400); return; }
+    booted = true;
+    prefs = readPrefs();
+    build();
+    measureSafe();
+    relayout(true);
+    lastDay = window.Calendar.todayKey();
+    lastHour = hourNow();
+    refresh();
+
+    refs.bubble.addEventListener('click', function () {
+      if (suppressClick) { suppressClick = false; return; }
+      if (isOpen) closePanel(); else openPanel();
     });
-    document.addEventListener('click', () => { setTimeout(applyPosition, 320); });
-    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; render(); });
-    window.addEventListener('appinstalled', () => { deferredPrompt = null; render(); syncBadge(); });
-    if (loadNotif().enabled) startScheduler();
-    syncBadge();
+    refs.bubble.addEventListener('pointerdown', onDown);
+    refs.bubble.addEventListener('pointermove', onMove);
+    refs.bubble.addEventListener('pointerup', onUp);
+    refs.bubble.addEventListener('pointercancel', onUp);
+    root.addEventListener('click', onAction);
+    root.addEventListener('change', onChange);
+
+    document.addEventListener('pointerdown', function (e) { if (isOpen && !root.contains(e.target)) closePanel(); }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && isOpen) { closePanel(); refs.bubble.focus(); } });
+
+    var relayoutSoon = window.Utils && window.Utils.debounce ? window.Utils.debounce(function () { relayout(false); }, 200) : function () { relayout(false); };
+    window.addEventListener('resize', relayoutSoon);
+    window.addEventListener('orientationchange', function () { setTimeout(function () { relayout(true); }, 350); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { refresh(); relayoutSoon(); });
+
+    window.addEventListener('scroll', function () {
+      var y = window.scrollY || 0;
+      if (!init._y) init._y = y;
+      if (y > init._y + 24 && !isOpen) setMini(true);
+      else if (y < init._y - 24) setMini(false);
+      init._y = y;
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(function () { setMini(false); }, 900);
+    }, { passive: true });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { root.classList.add('is-paused'); stopTick(); hidePeek(); }
+      else { root.classList.remove('is-paused'); refresh(); startTick(); }
+    });
+
+    if (window.Store.subscribe) window.Store.subscribe(refreshSoon);
+    document.addEventListener('i18n:changed', function () {
+      var panel = root.querySelector('.tiko-widget__panel');
+      if (panel) { panel.innerHTML = panelHTML(); refs = {}; root.querySelectorAll('[data-w]').forEach(function (n) { refs[n.getAttribute('data-w')] = n; }); }
+      lastBucket = ''; refresh();
+    });
+    window.addEventListener('appinstalled', function () { refresh(); });
+    window.addEventListener('beforeinstallprompt', function () { setTimeout(refresh, 50); });
+
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(refreshSoon);
+      ['modalOverlay', 'sidebar', 'fabMenu'].forEach(function (id) {
+        var n = document.getElementById(id);
+        if (n) mo.observe(n, { attributes: true, attributeFilter: ['class'] });
+      });
+    }
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(relayoutSoon);
+      ['sidebar'].forEach(function (id) { var n = document.getElementById(id); if (n) ro.observe(n); });
+      ['.mobile-nav', '#mobileFab'].forEach(function (sel) { var n = document.querySelector(sel); if (n) ro.observe(n); });
+    }
+
+    startTick();
+    [700, 2200, 5000].forEach(function (t) { setTimeout(function () { relayout(false); }, t); });
+    setTimeout(function () { maybePeek(getData()); }, 3800);
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  window.TikoWidget = {
+    init: init, render: refresh, refresh: refresh,
+    enable: enable, disable: disable, isEnabled: isEnabled,
+    getData: getData, hide: hide, open: openPanel, close: closePanel
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
-
-  return { init, render, enable, disable, isEnabled, getData, hide };
 })();
-
-window.TikoWidget = TikoWidget;
