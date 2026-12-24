@@ -74,6 +74,9 @@
         '</div></div>' +
       '<div class="modal-item"><div class="item-left"><span>' + L('وضعیت اعلان', 'Notification status') + '</span></div>' +
         '<span style="font-size:12px;color:var(--text-3);font-weight:700">' + (diag.ok ? (diag.permission === 'granted' ? L('مجاز ✓', 'Granted ✓') : L('در انتظار اجازه', 'Awaiting permission')) : L('ناموجود', 'Unavailable')) + '</span></div>' +
+      '<div class="modal-item"><div class="item-left"><label for="twPush" style="cursor:pointer">' + L('اعلان وقتی سایت بسته است', 'Notify when site is closed') + '</label></div>' +
+        '<input type="checkbox" id="twPush" style="width:22px;height:22px;accent-color:var(--accent);cursor:pointer"></div>' +
+      '<p class="form-hint" id="twPushNote" style="margin:0 0 8px" hidden></p>' +
       '<div class="modal-item" style="display:block">' +
         '<button type="button" class="btn btn-ghost btn-sm" id="twPreview">' + icon('bell', 15) + ' ' + L('یک اعلان نمونه ببین', 'Preview a notification') + '</button>' +
         (note ? '<p class="form-hint" style="margin:8px 0 0">' + note + '</p>' : '') +
