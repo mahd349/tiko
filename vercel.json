@@ -20,6 +20,9 @@
     { "source": "/stats", "destination": "/" },
     { "source": "/stats/", "destination": "/" }
   ],
+  "crons": [
+    { "path": "/api/push-dispatch", "schedule": "0 17 * * *" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
