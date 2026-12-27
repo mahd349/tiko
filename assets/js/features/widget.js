@@ -555,6 +555,21 @@
     var t = e.target, w = t.getAttribute && t.getAttribute('data-w');
     if (w === 'quiet') { prefs.quiet = !!t.checked; savePrefs(); refresh(); return; }
     if (w === 'badge') { prefs.badge = !!t.checked; savePrefs(); syncBadge(getData()); return; }
+    if (w === 'pushOn') {
+      var P = window.TikoPush;
+      if (!P) { t.checked = false; return; }
+      if (t.checked) {
+        t.disabled = true;
+        Promise.resolve(P.enable()).then(function (ok) {
+          t.disabled = false;
+          if (!ok) t.checked = false;
+          refresh();
+        });
+      } else {
+        Promise.resolve(P.disable()).then(function () { refresh(); });
+      }
+      return;
+    }
     var N = window.TikoWidgetNotifications;
     if (!N) return;
     if (w === 'remindOn') {
@@ -568,17 +583,6 @@
         }
         refresh();
       });
-    if (w === 'pushOn') {
-      var P = window.TikoPush;
-      if (!P) return;
-      if (t.checked) {
-        t.disabled = true;
-        Promise.resolve(P.enable()).then(function (ok) { t.disabled = false; if (!ok) t.checked = false; refresh(); });
-      } else {
-        P.disable();
-      }
-      return;
-    }
     } else if (w === 'remindTime') {
       var np = N.loadPrefs(); np.time = t.value || '20:00'; N.savePrefs(np);
       if (np.enabled) N.startScheduler();
