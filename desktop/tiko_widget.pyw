@@ -106,9 +106,57 @@ def read_cloud():
         doc = json.loads(r.read().decode("utf-8"))
     return normalize({k: fs_value(v) for k, v in doc.get("fields", {}).items()}, "cloud")
 
+def sync_art():
+    import urllib.request, base64
+    try:
+        MOODS.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(ART_BASE + "index?key=" + API_KEY, timeout=20) as r:
+            doc = json.loads(r.read().decode("utf-8"))
+        fields = {k: fs_value(v) for k, v in doc.get("fields", {}).items()}
+        moods = fields.get("moods") or {}
+        mf = MOODS / "art.json"
+        try:
+            local = json.loads(mf.read_text(encoding="utf-8"))
+        except Exception:
+            local = {}
+        changed = False
+        for name, meta in moods.items():
+            stamp = int((meta or {}).get("updatedAt") or 0)
+            path = MOODS / (name + ".png")
+            if local.get(name) == stamp and path.exists():
+                continue
+            with urllib.request.urlopen(ART_BASE + name + "?key=" + API_KEY, timeout=40) as r2:
+                d2 = json.loads(r2.read().decode("utf-8"))
+            f2 = {k: fs_value(v) for k, v in d2.get("fields", {}).items()}
+            raw = base64.b64decode(f2.get("data") or "")
+            if not raw:
+                continue
+            path.write_bytes(raw)
+            local[name] = stamp
+            changed = True
+        for name in list(local.keys()):
+            if name not in moods:
+                p = MOODS / (name + ".png")
+                if p.exists():
+                    try: p.unlink()
+                    except Exception: pass
+                local.pop(name, None)
+                changed = True
+        mf.write_text(json.dumps(local), encoding="utf-8")
+        if changed:
+            ART_DIRTY.set()
+    except Exception:
+        pass
+
+
 
 def worker():
+    art_tick = 0
     while not STOP.is_set():
+        if art_tick <= 0:
+            sync_art()
+            art_tick = 30
+        art_tick -= 1
         st = None
         try: st = read_local()
         except Exception: st = None
@@ -361,6 +409,8 @@ class Widget:
             while True: self.data = Q.get_nowait()
         except queue.Empty:
             pass
+                    if ART_DIRTY.is_set():
+            self.img_cache.clear(); ART_DIRTY.clear()
         self.t += 0.12
         hour = time.localtime().tm_hour
         d = self.data
