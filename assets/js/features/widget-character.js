@@ -18,6 +18,7 @@ const TikoFlame = (() => {
 
   function pickMood(s) {
     const lateNight = s.hour >= 22 || s.hour < 5;
+    if ((s.bestStreak || 0) >= 3 && s.currentStreak === 0 && s.remainingToday > 0) return 'frozen';
     if (s.allDone && !lateNight) return 'proud';
     if (lateNight && s.remainingToday > 0) return 'sleepy';
     if (s.currentStreak === 0 && s.remainingToday > 0 && s.hour >= 18) return 'worried';
@@ -27,7 +28,7 @@ const TikoFlame = (() => {
 
   function moodLabel(m) {
     return {
-      calm: 'آرام', excited: 'هیجان‌زده',
+      calm: 'آرام', excited: 'هیجان‌زده', frozen: 'یخ‌زده',
       worried: 'نگران', sleepy: 'خواب‌آلود', proud: 'مفتخر',
     }[m] || m;
   }
@@ -36,6 +37,13 @@ const TikoFlame = (() => {
   function eyesGroup(mood) {
     const w = 'fill="#ffffff"';
 
+    if (mood === 'frozen') {
+      return '<path d="M38 50 L46 48.5 L45.5 51 L38.5 51.5 Z" ' + w + '/>' +
+             '<path d="M58 50 L50 48.5 L50.5 51 L57.5 51.5 Z" ' + w + '/>' +
+             '<g stroke="#7EE3FF" stroke-width="1.2" stroke-linecap="round" fill="none">' +
+             '<path d="M70 24 v8 M66 28 h8 M67 25 l6 6 M73 25 l-6 6"/></g>';
+    }
+    
     if (mood === 'sleepy') {
       return '<path d="M38 49 L46 47.5 L45 50.5 L38.5 51 Z" ' + w + '/>' +
              '<path d="M58 49 L50 47.5 L51 50.5 L57.5 51 Z" ' + w + '/>' +
@@ -64,6 +72,7 @@ const TikoFlame = (() => {
     const mood = pickMood({
       remainingToday: data.remaining || 0,
       currentStreak: streak,
+      bestStreak: data.bestStreak || 0,
       hour: data.hour != null ? data.hour : new Date().getHours(),
       allDone: !!data.allDone,
     });
@@ -125,7 +134,7 @@ const TikoFlame = (() => {
       '<use href="#tk-drop" transform="translate(52 62) rotate(150) scale(0.4)" fill="url(#tk-blue)"/>' +
 
       '<g class="tk-face">' + eyesGroup(mood) + '</g>' +
-
+      (mood === 'frozen' ? '<path class="tk-frost" d="M48 24 C62 29 68 40 66 51 C63 60 55 66 48 70 C41 66 33 60 30 51 C28 40 34 29 48 24 Z" fill="#34D5FF" opacity="0.26"/>' : '') +
       '<g class="tk-sparks">' +
         '<use class="tk-spark" href="#tk-sparkp" transform="translate(22 26) rotate(-20)" fill="#FF304D"/>' +
         '<use class="tk-spark" href="#tk-sparkp" transform="translate(74 24) rotate(20)" fill="#168BFF"/>' +
