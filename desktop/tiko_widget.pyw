@@ -170,6 +170,7 @@ def worker():
 def mood_of(d, hour):
     if d is None: return "sleepy"
     if d["total"] == 0: return "calm"
+    if d["streak"] == 0 and d["remaining"] == d["total"] and d["total"] > 0: return "frozen"
     if d["allDone"]: return "proud"
     if (hour >= 21 or hour < 4) and d["remaining"] == d["total"]: return "worried"
     if hour >= 22 or hour < 5: return "sleepy"
@@ -213,6 +214,7 @@ EYES = {
     "excited":[[(37,48.5),(46,44.5),(45,50.5),(38.5,51.5)], [(59,48.5),(50,44.5),(51,50.5),(57.5,51.5)]],
     "worried":[[(39,49.5),(45,47.5),(44.5,50.5),(40,51)], [(57,49.5),(51,47.5),(51.5,50.5),(56,51)]],
     "sleepy": [[(38,49),(46,47.5),(45,50.5),(38.5,51)], [(58,49),(50,47.5),(51,50.5),(57.5,51)]],
+    "frozen": [[(38,50),(46,48.5),(45.5,51),(38.5,51.5)], [(58,50),(50,48.5),(50.5,51),(57.5,51.5)]],
 }
 
 
