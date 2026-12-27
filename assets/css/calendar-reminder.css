@@ -1,0 +1,65 @@
+/* ===== TikoChi Calendar Reminder ===== */
+#tikoCalendarReminder{scroll-margin:80px}
+.tiko-cal{
+  position:relative;overflow:hidden;padding:16px;border-radius:20px;
+  border:1px solid var(--accent-line);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(56,189,248,.14), transparent 58%),
+    radial-gradient(90% 80% at 0% 100%, rgba(255,96,56,.12), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--surface) 90%, var(--accent) 10%), var(--surface-2));
+  box-shadow:0 10px 30px rgba(2,6,18,.22), inset 0 1px 0 var(--glass);
+}
+.tiko-cal::before{
+  content:"";position:absolute;inset-block-start:0;inset-inline:0;height:3px;
+  background:linear-gradient(90deg,var(--accent),var(--accent-3),var(--warning));
+}
+.tiko-cal-lead{margin:2px 0 14px;font-size:12.5px;line-height:2;color:var(--text-2);font-weight:600}
+.tiko-cal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.tiko-cal-field{display:flex;flex-direction:column;gap:6px}
+.tiko-cal-field>span{font-size:11px;font-weight:800;color:var(--text-3)}
+.tiko-cal-field .input{width:100%;min-height:42px;font-size:13px}
+.tiko-cal-check{display:flex;align-items:center;gap:9px;margin:9px 0;font-size:12.5px;font-weight:700;color:var(--text-2);cursor:pointer}
+.tiko-cal-check input{width:18px;height:18px;flex:0 0 auto;accent-color:var(--accent);cursor:pointer}
+.tiko-cal-preview{
+  margin:14px 0;padding:14px;border-radius:16px;border:1px solid var(--border);
+  background:linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--surface-3) 82%, transparent));
+}
+.tiko-cal-eyebrow{display:block;font-size:10.5px;font-weight:900;letter-spacing:.3px;color:var(--accent);margin-bottom:6px}
+.tiko-cal-preview strong{display:block;font-size:14.5px;font-weight:900;line-height:1.95;color:var(--text)}
+.tiko-cal-chips{display:flex;gap:6px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:thin;scrollbar-color:var(--accent) rgba(148,163,184,.10)}
+.tiko-cal-chips::-webkit-scrollbar{height:7px}
+.tiko-cal-chips::-webkit-scrollbar-track{background:rgba(148,163,184,.10);border-radius:99px}
+.tiko-cal-chips::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--accent),var(--accent-3));border-radius:99px}
+.tiko-cal-chips::-webkit-scrollbar-thumb:hover{background:linear-gradient(90deg,var(--accent-3),var(--warning))}
+.tiko-cal-chip{flex:0 0 auto;padding:5px 11px;border-radius:99px;font-size:11px;font-weight:800;white-space:nowrap;
+  color:var(--text-2);background:var(--surface-2);border:1px solid var(--border)}
+.tiko-cal-chip.is-next{color:#fff;border-color:transparent;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 6px 16px var(--accent-glow)}
+.tiko-cal-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tiko-cal-actions .btn{flex:1 1 190px}
+.tiko-cal-help{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+.tiko-cal-help summary{cursor:pointer;font-size:12px;font-weight:800;color:var(--text-3);list-style:none}
+.tiko-cal-help summary::-webkit-details-marker{display:none}
+.tiko-cal-help[open] summary{color:var(--text-2);margin-bottom:10px}
+.tiko-cal-platforms{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tiko-cal-ptab{padding:7px 13px;border-radius:99px;border:1px solid var(--border);background:var(--surface-2);
+  color:var(--text-3);font-size:11.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:all .2s var(--ease)}
+.tiko-cal-ptab:hover{color:var(--text);border-color:var(--border-strong)}
+.tiko-cal-ptab.active{color:#fff;border-color:transparent;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+.tiko-cal-help-pane{display:none}
+.tiko-cal-help-pane.is-on{display:block}
+.tiko-cal-help-pane ol{margin:0;padding-inline-start:18px;list-style:decimal;display:grid;gap:7px}
+.tiko-cal-help-pane li{font-size:12px;line-height:1.95;color:var(--text-2)}
+.tiko-cal-note{margin:12px 0 0;font-size:11px;line-height:1.9;color:var(--text-3)}
+#tikoCalendarReminder.is-flash .tiko-cal{animation:tiko-cal-flash 1.3s var(--ease)}
+@keyframes tiko-cal-flash{
+  0%,100%{box-shadow:0 10px 30px rgba(2,6,18,.22), inset 0 1px 0 var(--glass)}
+  30%{box-shadow:0 0 0 3px var(--accent-soft), 0 14px 40px var(--accent-glow)}
+}
+@media (max-width:560px){
+  .tiko-cal{padding:14px}
+  .tiko-cal-grid{grid-template-columns:1fr}
+  .tiko-cal-actions .btn{flex:1 1 100%}
+}
+@media (prefers-reduced-motion:reduce){
+  #tikoCalendarReminder.is-flash .tiko-cal{animation:none}
+}
