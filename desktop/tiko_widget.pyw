@@ -38,11 +38,18 @@ def label(fa_text, en_text):
     return shape(fa_text) if HAS_FA else en_text
 
 def load_cfg():
+    c = dict(DEFAULTS)
     try:
-        c = dict(DEFAULTS, **json.loads(CFG_PATH.read_text(encoding="utf-8")))
+        c.update(json.loads((APP_DIR / "tiko-widget-config.json").read_text(encoding="utf-8")))
     except Exception:
-        c = dict(DEFAULTS)
-    if int(c.get("size", 84)) > 100:
+        pass
+    try:
+        c.update(json.loads(CFG_PATH.read_text(encoding="utf-8")))
+    except Exception:
+        pass
+    try:
+        c["size"] = max(48, min(160, int(c.get("size", 84))))
+    except Exception:
         c["size"] = 84
     return c
 
