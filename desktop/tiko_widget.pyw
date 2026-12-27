@@ -27,15 +27,20 @@ DEFAULTS = {
 
 try:
     import arabic_reshaper
-    from bidi.algorithm import get_display
+    try:
+        from bidi.algorithm import get_display
+    except Exception:
+        from bidi import get_display
     def shape(t): return get_display(arabic_reshaper.reshape(str(t)))
     HAS_FA = True
 except Exception:
     def shape(t): return str(t)
     HAS_FA = False
 
+
 def label(fa_text, en_text):
     return shape(fa_text) if HAS_FA else en_text
+
 
 def load_cfg():
     c = dict(DEFAULTS)
@@ -53,11 +58,13 @@ def load_cfg():
         c["size"] = 84
     return c
 
+
 def save_cfg(c):
     try:
         CFG_PATH.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:
         pass
+
 
 CFG = load_cfg()
 Q = queue.Queue()
@@ -86,6 +93,7 @@ def normalize(raw, source):
         "remaining": int(s.get("remaining") or 0),
         "total": int(s.get("total") or 0),
         "streak": int(s.get("currentStreak") or 0),
+        "best": int(s.get("bestStreak") or raw.get("bestStreak") or 0),
         "allDone": bool(s.get("allDone")),
         "next": str(s.get("nextName") or ""),
         "level": int(raw.get("level") or s.get("level") or 0),
@@ -112,6 +120,7 @@ def read_cloud():
     with urllib.request.urlopen(url, timeout=20) as r:
         doc = json.loads(r.read().decode("utf-8"))
     return normalize({k: fs_value(v) for k, v in doc.get("fields", {}).items()}, "cloud")
+
 
 def sync_art():
     import urllib.request, base64
@@ -156,7 +165,6 @@ def sync_art():
         pass
 
 
-
 def worker():
     art_tick = 0
     while not STOP.is_set():
@@ -177,7 +185,7 @@ def worker():
 def mood_of(d, hour):
     if d is None: return "sleepy"
     if d["total"] == 0: return "calm"
-    if d["streak"] == 0 and d["remaining"] == d["total"] and d["total"] > 0: return "frozen"
+    if d["best"] >= 3 and d["streak"] == 0 and d["remaining"] > 0: return "frozen"
     if d["allDone"]: return "proud"
     if (hour >= 21 or hour < 4) and d["remaining"] == d["total"]: return "worried"
     if hour >= 22 or hour < 5: return "sleepy"
@@ -191,6 +199,8 @@ def message(d, hour):
     if d["total"] == 0: return ("هنوز عادتی نساختی.", "No habits yet.")
     if d["allDone"]: return ("آفرین! امروز کامل شد.", "All done today!")
     n = str(d["remaining"])
+    if d["best"] >= 3 and d["streak"] == 0:
+        return ("زنجیره پاره شد؛ از امروز دوباره شروع کن.", "The chain broke — start again today.")
     if (hour >= 21 or hour < 4) and d["remaining"] == d["total"]:
         return ("یه کاری بکن، این‌قدر تنبل نباش!", "Come on, do something!")
     return (n + " کار تا پایان امروز مونده.", n + " things left for today.")
@@ -203,6 +213,7 @@ def bez(p0, p1, p2, p3, n=9):
         out.append((u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0],
                     u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1]))
     return out
+
 
 DROP = (bez((0,-22),(9,-9),(13,-1),(13,7)) + bez((13,7),(13,16),(7,21),(0,21)) +
         bez((0,21),(-7,21),(-13,16),(-13,7)) + bez((-13,7),(-13,-1),(-9,-9),(0,-22)))
@@ -221,7 +232,7 @@ EYES = {
     "excited":[[(37,48.5),(46,44.5),(45,50.5),(38.5,51.5)], [(59,48.5),(50,44.5),(51,50.5),(57.5,51.5)]],
     "worried":[[(39,49.5),(45,47.5),(44.5,50.5),(40,51)], [(57,49.5),(51,47.5),(51.5,50.5),(56,51)]],
     "sleepy": [[(38,49),(46,47.5),(45,50.5),(38.5,51)], [(58,49),(50,47.5),(51,50.5),(57.5,51)]],
-    "frozen": [[(38,50),(46,48.5),(45.5,51),(38.5,51.5)], [(58,50),(50,48.5),(50.5,51),(57.5,51.5)]],
+    "frozen": [[(38,50),(46,48.5),(45.5,51),(38.5,51.5)], [(58,50),(50,48.5),(50.5,51),(57.5,51.5)]]
 }
 
 
@@ -266,26 +277,39 @@ class Widget:
         threading.Thread(target=worker, daemon=True).start()
         self.tick()
 
-    def down(self, e): self.drag = (e.x_root, e.y_root, self.root.winfo_x(), self.root.winfo_y())
+    def down(self, e):
+        self.drag = (e.x_root, e.y_root, self.root.winfo_x(), self.root.winfo_y())
+
     def move(self, e):
         if not self.drag: return
         sx, sy, ox, oy = self.drag
         self.root.geometry("+%d+%d" % (ox + e.x_root - sx, oy + e.y_root - sy))
+
     def up(self, e):
         self.drag = None
-        CFG["x"] = self.root.winfo_x(); CFG["y"] = self.root.winfo_y(); save_cfg(CFG)
+        CFG["x"] = self.root.winfo_x()
+        CFG["y"] = self.root.winfo_y()
+        save_cfg(CFG)
+
     def menu(self, e):
         try: self.menu_obj.tk_popup(e.x_root, e.y_root)
         finally: self.menu_obj.grab_release()
+
     def snooze(self, sec):
-        CFG["snooze_until"] = int(time.time()) + sec; save_cfg(CFG)
+        CFG["snooze_until"] = int(time.time()) + sec
+        save_cfg(CFG)
+
     def snooze_morning(self):
         lt = time.localtime()
         day = lt.tm_mday + (1 if lt.tm_hour >= 7 else 0)
         CFG["snooze_until"] = int(time.mktime((lt.tm_year, lt.tm_mon, day, 7, 0, 0, 0, 0, -1)))
         save_cfg(CFG)
+
     def quit(self):
-        STOP.set(); self.root.destroy()
+        STOP.set()
+        try: _lock.close()
+        except Exception: pass
+        self.root.destroy()
 
     def settings(self):
         win = tk.Toplevel(self.root)
@@ -312,20 +336,26 @@ class Widget:
             tk.Checkbutton(win, text=label(fa_t, en_t), variable=var, bg="#0b1020", fg="#f8fafc",
                            selectcolor="#111830", activebackground="#0b1020", activeforeground="#fff",
                            font=f, relief="flat").place(x=14 + i * 108, y=214)
+
         def save():
             for k, v in vars_.items(): CFG[k] = v.get().strip()
-            try: CFG["size"] = max(48, min(100, int(CFG["size"])))
+            try: CFG["size"] = max(48, min(160, int(CFG["size"])))
             except Exception: CFG["size"] = 84
-            CFG["anim"] = bool(anim.get()); CFG["remind"] = bool(rem.get()); CFG["topmost"] = bool(top.get())
+            CFG["anim"] = bool(anim.get())
+            CFG["remind"] = bool(rem.get())
+            CFG["topmost"] = bool(top.get())
             save_cfg(CFG)
-            self.root.attributes("-topmost", CFG["topmost"])
             win.destroy()
             self.quit()
             try:
                 import subprocess
-                subprocess.Popen([sys.executable, str(Path(__file__).resolve())])
+                if getattr(sys, "frozen", False):
+                    subprocess.Popen([sys.executable])
+                else:
+                    subprocess.Popen([sys.executable, str(Path(__file__).resolve())])
             except Exception:
                 pass
+
         tk.Button(win, text=label("ذخیره", "Save"), command=save, bg="#8b5cf6", fg="#fff",
                   relief="flat", width=14, font=f).place(x=14, y=258)
         tk.Button(win, text=label("بستن", "Close"), command=win.destroy, bg="#1b2440", fg="#aab6ce",
@@ -354,7 +384,9 @@ class Widget:
         s = self.size / 96.0
         cx = self.win / 2.0
         cy = self.win / 2.0 + (math.sin(self.t * 1.6) * 1.6 if CFG.get("anim") else 0)
+
         def mp(p): return (cx + (p[0] - 48) * s, cy + (p[1] - 48) * s)
+
         def drop(tx, ty, rot, sc, color):
             a = math.radians(rot)
             ca, sa = math.cos(a), math.sin(a)
@@ -362,29 +394,37 @@ class Widget:
             for (px, py) in DROP:
                 x, y = px * sc, py * sc
                 pts.append(mp((x * ca - y * sa + tx, x * sa + y * ca + ty)))
-            flat = [v for p in pts for v in p]
-            cv.create_polygon(flat, fill=color, outline="")
+            cv.create_polygon([v for p in pts for v in p], fill=color, outline="")
+
         def poly(points, color):
-            flat = [v for p in points for v in mp(p)]
-            cv.create_polygon(flat, fill=color, outline="")
+            cv.create_polygon([v for p in points for v in mp(p)], fill=color, outline="")
+
         sway = math.sin(self.t * 2.0) * 1.2 if CFG.get("anim") else 0
-        poly(SWIRL_R, RED); poly(SWIRL_B, BLUE)
-        drop(44, 74, 180, 0.55, RED); drop(52, 74, 180, 0.55, BLUE)
-        drop(44 - sway, 18, -10, 0.9, RED); drop(36 - sway, 34, -24, 0.95, RED)
-        drop(30 - sway, 46, -38, 0.7, RED); drop(40 - sway, 40, -14, 0.45, RED2)
-        drop(52 + sway, 14, 8, 1.05, BLUE); drop(60 + sway, 34, 24, 0.95, BLUE)
-        drop(66 + sway, 46, 38, 0.7, BLUE); drop(56 + sway, 40, 14, 0.45, BLUE2)
+        poly(SWIRL_R, RED)
+        poly(SWIRL_B, BLUE)
+        drop(44, 74, 180, 0.55, RED)
+        drop(52, 74, 180, 0.55, BLUE)
+        drop(44 - sway, 18, -10, 0.9, RED)
+        drop(36 - sway, 34, -24, 0.95, RED)
+        drop(30 - sway, 46, -38, 0.7, RED)
+        drop(40 - sway, 40, -14, 0.45, RED2)
+        drop(52 + sway, 14, 8, 1.05, BLUE)
+        drop(60 + sway, 34, 24, 0.95, BLUE)
+        drop(66 + sway, 46, 38, 0.7, BLUE)
+        drop(56 + sway, 40, 14, 0.45, BLUE2)
         poly(HOOD, DARK)
         drop(52, 62, 150, 0.4, BLUE)
-        for eye in EYES.get(mood, EYES["calm"]): poly(eye, "#ffffff")
+        for eye in EYES.get(mood, EYES["calm"]):
+            poly(eye, "#ffffff")
         if mood == "worried":
-            for a, b in [((38,44),(45,45.8)), ((58,44),(51,45.8))]:
+            for a, b in [((38, 44), (45, 45.8)), ((58, 44), (51, 45.8))]:
                 p1, p2 = mp(a), mp(b)
                 cv.create_line(p1[0], p1[1], p2[0], p2[1], fill="#ffffff", width=max(1, int(s * 1.4)))
         if mood == "excited" or CFG.get("anim"):
-            for (tx, ty, rot, sc, col) in [(22,26,-20,1.0,RED), (74,24,20,1.0,BLUE),
-                                           (18,60,-30,0.7,RED2), (78,58,30,0.7,BLUE2)]:
-                a = math.radians(rot); ca, sa = math.cos(a), math.sin(a)
+            for (tx, ty, rot, sc, col) in [(22, 26, -20, 1.0, RED), (74, 24, 20, 1.0, BLUE),
+                                           (18, 60, -30, 0.7, RED2), (78, 58, 30, 0.7, BLUE2)]:
+                a = math.radians(rot)
+                ca, sa = math.cos(a), math.sin(a)
                 pts = []
                 for (px, py) in SPARK:
                     x, y = px * sc, py * sc
@@ -415,11 +455,13 @@ class Widget:
 
     def tick(self):
         try:
-            while True: self.data = Q.get_nowait()
+            while True:
+                self.data = Q.get_nowait()
         except queue.Empty:
             pass
-                    if ART_DIRTY.is_set():
-            self.img_cache.clear(); ART_DIRTY.clear()
+        if ART_DIRTY.is_set():
+            self.img_cache.clear()
+            ART_DIRTY.clear()
         self.t += 0.12
         hour = time.localtime().tm_hour
         d = self.data
@@ -443,10 +485,12 @@ class Widget:
         if CFG.get("last_reminded") == today: return
         hh, mm = (CFG.get("time") or "20:00").split(":")
         if (lt.tm_hour, lt.tm_min) < (int(hh), int(mm)): return
-        CFG["last_reminded"] = today; save_cfg(CFG)
+        CFG["last_reminded"] = today
+        save_cfg(CFG)
         fa_t, en_t = message(d, hour)
         pop = tk.Toplevel(self.root)
-        pop.overrideredirect(True); pop.attributes("-topmost", True)
+        pop.overrideredirect(True)
+        pop.attributes("-topmost", True)
         pop.configure(bg="#0b1020")
         pop.geometry("280x110+%d+%d" % (max(10, self.root.winfo_x() - 100), max(10, self.root.winfo_y() - 120)))
         tk.Label(pop, text=label(fa_t, en_t), bg="#0b1020", fg="#f8fafc",
@@ -455,7 +499,8 @@ class Widget:
                   relief="flat", width=10, font=("Tahoma", 9)).pack()
         pop.after(20000, pop.destroy)
 
-    def run(self): self.root.mainloop()
+    def run(self):
+        self.root.mainloop()
 
 
 if __name__ == "__main__":
