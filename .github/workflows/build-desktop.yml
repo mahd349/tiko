@@ -28,7 +28,7 @@ jobs:
           python-version: '3.13'
 
       - name: Install build tools
-        run: python -m pip install --upgrade pip pyinstaller arabic-reshaper python-bidi
+        run: python -m pip install --upgrade pip pyinstaller arabic-reshaper "python-bidi==0.4.2"
 
       - name: Build executable
         shell: pwsh
