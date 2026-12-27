@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ویجت دسکتاپ تیکوچی | شعلهٔ همیشه‌روی‌صفحه برای ویندوز</title>
+<meta name="description" content="ویجت دسکتاپ تیکوچی: یک شعلهٔ کوچک همیشه روی صفحهٔ ویندوز که کارهای امروز، استریک و حالت روحی‌ات را نشان می‌دهد. رایگان، بدون اینترنت، بدون ارسال داده.">
+<meta name="theme-color" content="#05070f">
+<link rel="canonical" href="https://tiko-chi.vercel.app/desktop/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23713BFF'/%3E%3Cpath d='M32 14c8 9 13 15 13 22a13 13 0 0 1-26 0c0-7 5-13 13-22Z' fill='%23FF304D'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/desktop/desktop.css">
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <span class="orb o1" data-par="0.18"></span>
+  <span class="orb o2" data-par="0.30"></span>
+  <span class="orb o3" data-par="0.12"></span>
+  <span class="mesh"></span>
+  <span class="grain"></span>
+</div>
+
+<a class="skip" href="#main">رفتن به محتوا</a>
+
+<header class="nav" id="nav">
+  <a class="brand" href="/desktop/">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 96 96"><path d="M48 16c14 16 22 26 22 38a22 22 0 0 1-44 0c0-12 8-22 22-38Z" fill="#FF304D"/><path d="M52 22c12 14 18 23 18 33a18 18 0 0 1-30 13c8-4 12-12 12-21 0-8-3-16 0-25Z" fill="#168BFF"/></svg>
+    </span>
+    <span class="brand-text"><strong>تیکوچی</strong><small>ویجت دسکتاپ</small></span>
+  </a>
+  <nav class="links" id="navLinks" aria-label="بخش‌های صفحه">
+    <a href="#features" data-nav="features">امکانات</a>
+    <a href="#studio" data-nav="studio">استودیو</a>
+    <a href="#install" data-nav="install">نصب</a>
+    <a href="#phone" data-nav="phone">گوشی</a>
+    <a href="#trust" data-nav="trust">اعتماد</a>
+    <a href="#faq" data-nav="faq">سؤال‌ها</a>
+  </nav>
+  <div class="nav-cta">
+    <a class="btn btn-primary btn-sm" href="/downloads/TikoWidget.exe" download data-dl>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      دانلود
+    </a>
+    <button class="burger" id="burger" aria-label="منو" aria-expanded="false"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="hero" id="hero" data-accent="violet">
+    <div class="hero-copy">
+      <span class="eyebrow reveal">برنامهٔ کوچک ویندوز · رایگان</span>
+      <h1 class="reveal">شعلهٔ تیکوچی،<br><em>همیشه گوشهٔ صفحه‌ات</em></h1>
+      <p class="lead reveal">یک شعلهٔ کوچک که روی همهٔ پنجره‌ها می‌ماند: کارهای امروز، استریک و حال‌وهوایت را نشان می‌دهد و سر ساعت یادآوری می‌کند. حتی وقتی مرورگر بسته است.</p>
+      <div class="hero-actions reveal">
+        <a class="btn btn-primary btn-lg" href="/downloads/TikoWidget.exe" download data-dl>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          دانلود برای ویندوز
+        </a>
+        <a class="btn btn-ghost btn-lg" href="#studio">شعله را خودت بچین</a>
+      </div>
+      <ul class="hero-meta reveal">
+        <li><b id="metaSize">۱۸ مگابایت</b><span>حجم فایل</span></li>
+        <li><b>ویندوز ۱۰ و ۱۱</b><span>۶۴ بیتی</span></li>
+        <li><b>بدون پایتون</b><span>فقط اجرا کن</span></li>
+        <li><b>بدون ارسال داده</b><span>روی دستگاه خودت</span></li>
+      </ul>
+      <p class="hero-note reveal" id="dlNote">اگر دانلود شروع نشد، از آینه‌های پایین صفحه استفاده کن.</p>
+    </div>
+    <div class="hero-stage reveal">
+      <div class="stage-frame">
+        <canvas id="heroCanvas" aria-label="نمایش زندهٔ ویجت شعله"></canvas>
+        <span class="stage-tag">نمایش زنده</span>
+        <span class="stage-hint">با نشانگر روی شعله برو</span>
+      </div>
+      <div class="stage-glow" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section class="section" id="features" data-accent="blue">
+    <header class="sec-head reveal">
+      <span class="eyebrow">چه کاری می‌کند</span>
+      <h2>شش چیز که هر روز می‌بینی</h2>
+      <p>ویجت یک اسباب‌بازی نیست؛ همان چیزی را نشان می‌دهد که در تیکوچی ثبت کرده‌ای.</p>
+    </header>
+    <div class="feat-grid">
+      <article class="feat reveal"><div class="feat-art" data-mood="calm"></div><h3>همیشه روی صفحه</h3><p>روی همهٔ پنجره‌ها می‌ماند؛ با کشیدن جابه‌جا می‌شود و جایش را برای اجرای بعدی نگه می‌دارد.</p></article>
+      <article class="feat reveal"><div class="feat-art" data-mood="excited"></div><h3>حال‌وهوای واقعی</h3><p>صبح که کارها را زود ببندی پرانرژی می‌شود؛ خیلی دیر شود و چیزی نبسته باشی، تند حرف می‌زند.</p></article>
+      <article class="feat reveal"><div class="feat-art" data-mood="frozen"></div><h3>استریکِ یخ‌زده</h3><p>اگر زنجیرهٔ چندروزه پاره شود، شعله یخ می‌زند تا از دست رفتنش را حس کنی.</p></article>
+      <article class="feat reveal"><div class="feat-art" data-mood="proud"></div><h3>حلقهٔ پیشرفت</h3><p>دور شعله یک حلقه است که با هر کارِ انجام‌شده پر می‌شود؛ روز کامل که شد سبز می‌شود.</p></article>
+      <article class="feat reveal"><div class="feat-art" data-mood="sleepy"></div><h3>ساعات سکوت</h3><p>شب‌ها ساکت می‌شود. با راست‌کلیک هم می‌توانی یک ساعت یا تا فردا خاموشش کنی.</p></article>
+      <article class="feat reveal"><div class="feat-art" data-mood="worried"></div><h3>آفلاین هم کار می‌کند</h3><p>اگر پوشهٔ فایل محلی را وصل کنی، بدون اینترنت هم وضعیت امروز را می‌خواند.</p></article>
+    </div>
+  </section>
+
+  <section class="section studio" id="studio" data-accent="ember">
+    <header class="sec-head reveal">
+      <span class="eyebrow">استودیوی شعله</span>
+      <h2>شعله را همین‌جا بچین، بعد ببر روی دسکتاپ</h2>
+      <p>هرچه اینجا عوض کنی فوراً روی شعله اعمال می‌شود. در آخر تنظیمات را دانلود کن و کنار فایل برنامه بگذار.</p>
+    </header>
+
+    <div class="studio-grid">
+      <div class="studio-stage">
+        <div class="stage-frame big">
+          <canvas id="studioCanvas" aria-label="بوم قابل تنظیم شعله"></canvas>
+          <span class="stage-tag" id="moodTag">آرام</span>
+          <span class="stage-hint">شعله را بکش و جابه‌جا کن</span>
+        </div>
+        <div class="stage-bar">
+          <button class="btn btn-ghost btn-sm" id="btnRandom">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l8 10h4M4 17h4l2-2.5M16 7h4m0 0-2.5-2.5M20 7l-2.5 2.5M16 17h4m0 0-2.5 2.5M20 17l-2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            تصادفی
+          </button>
+          <button class="btn btn-ghost btn-sm" id="btnReset">بازنشانی</button>
+          <button class="btn btn-ghost btn-sm" id="btnPng">خروجی PNG</button>
+          <button class="btn btn-primary btn-sm" id="btnCfg">دانلود تنظیمات</button>
+        </div>
+      </div>
+
+      <aside class="panel" aria-label="تنظیم‌های زندهٔ شعله">
+        <div class="panel-head">
+          <h3>تنظیم‌های زنده</h3>
+          <span class="panel-dot" aria-hidden="true"></span>
+        </div>
+
+        <div class="ctrl">
+          <label for="cSize">اندازهٔ شعله <output id="oSize">۱۱۰</output></label>
+          <input type="range" id="cSize" min="48" max="160" step="1" value="110">
+        </div>
+        <div class="ctrl">
+          <label for="cGlow">هالهٔ نور <output id="oGlow">۵۵</output></label>
+          <input type="range" id="cGlow" min="0" max="100" step="1" value="55">
+        </div>
+        <div class="ctrl">
+          <label for="cSpeed">سرعت حرکت <output id="oSpeed">۱۰۰٪</output></label>
+          <input type="range" id="cSpeed" min="0" max="220" step="5" value="100">
+        </div>
+        <div class="ctrl">
+          <label for="cParticles">جرقه‌ها <output id="oParticles">۲۴</output></label>
+          <input type="range" id="cParticles" min="0" max="70" step="1" value="24">
+        </div>
+        <div class="ctrl">
+          <label for="cProgress">پیشرفت امروز <output id="oProgress">۶۰٪</output></label>
+          <input type="range" id="cProgress" min="0" max="100" step="1" value="60">
+        </div>
+        <div class="ctrl">
+          <label for="cOpacity">شفافیت <output id="oOpacity">۱۰۰٪</output></label>
+          <input type="range" id="cOpacity" min="30" max="100" step="1" value="100">
+        </div>
+        <div class="ctrl">
+          <label for="cBob">دامنهٔ نوسان <output id="oBob">۶</output></label>
+          <input type="range" id="cBob" min="0" max="18" step="1" value="6">
+        </div>
+
+        <div class="ctrl">
+          <label for="cMood">حالت شعله</label>
+          <select id="cMood">
+            <option value="calm">آرام</option>
+            <option value="excited">هیجان‌زده</option>
+            <option value="proud">مفتخر</option>
+            <option value="worried">نگران</option>
+            <option value="sleepy">خواب‌آلود</option>
+            <option value="frozen">یخ‌زده</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="cPalette">پالت رنگ</label>
+          <select id="cPalette">
+            <option value="classic">کلاسیک تیکوچی</option>
+            <option value="ember">آتش یکدست</option>
+            <option value="ice">یخی</option>
+            <option value="aurora">شفق قطبی</option>
+            <option value="toxic">اسیدی</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="cScene">پس‌زمینهٔ نمایش</label>
+          <select id="cScene">
+            <option value="desk">میز کار</option>
+            <option value="night">شب</option>
+            <option value="grid">شطرنجی شفاف</option>
+          </select>
+        </div>
+
+        <div class="switches">
+          <label class="sw"><input type="checkbox" id="cRing" checked><span>حلقهٔ پیشرفت</span></label>
+          <label class="sw"><input type="checkbox" id="cSparks" checked><span>جرقه‌ها</span></label>
+          <label class="sw"><input type="checkbox" id="cMotion" checked><span>حرکت</span></label>
+          <label class="sw"><input type="checkbox" id="cFrost" checked><span>لایهٔ یخ</span></label>
+          <label class="sw"><input type="checkbox" id="cShadow" checked><span>سایهٔ زیر شعله</span></label>
+        </div>
+
+        <p class="panel-note">فایل تنظیمات را کنار <code>TikoWidget.exe</code> بگذار؛ برنامه هنگام اجرا آن را می‌خواند.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section" id="install" data-accent="green">
+    <header class="sec-head reveal">
+      <span class="eyebrow">نصب در سه قدم</span>
+      <h2>کمتر از دو دقیقه</h2>
+    </header>
+    <ol class="steps">
+      <li class="step reveal">
+        <span class="step-n">۱</span>
+        <h3>فایل را بگیر و اجرا کن</h3>
+        <p>فایل <code>TikoWidget.exe</code> را دانلود کن و در پوشه‌ای مثل <code>D:\TikoWidget</code> بگذار. دوبار کلیک کن؛ شعله گوشهٔ صفحه می‌آید.</p>
+        <p class="warn">ویندوز چون برنامه امضای دیجیتال ندارد پیام SmartScreen می‌دهد: روی «اطلاعات بیشتر» و بعد «اجرا» بزن.</p>
+      </li>
+      <li class="step reveal">
+        <span class="step-n">۲</span>
+        <h3>کد اتصال را از سایت بگیر</h3>
+        <p>در تیکوچی برو ابزارها → «ویجت روی دسکتاپ» → «ساخت کد اتصال». کد را کپی کن.</p>
+        <a class="btn btn-ghost btn-sm" href="/?tools=desktop">باز کردن تیکوچی</a>
+      </li>
+      <li class="step reveal">
+        <span class="step-n">۳</span>
+        <h3>کد را در برنامه بچسبان</h3>
+        <p>روی شعله راست‌کلیک کن → «تنظیمات اتصال» → کد را بچسبان → ذخیره. تمام؛ از این به بعد خودش به‌روز می‌شود.</p>
+        <p class="tip">می‌خواهی کاملاً آفلاین کار کند؟ در سایت «انتخاب پوشه» را بزن و همان پوشهٔ برنامه را انتخاب کن.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="section" id="phone" data-accent="amber">
+    <header class="sec-head reveal">
+      <span class="eyebrow">گوشی و لپ‌تاپ</span>
+      <h2>چرا روی گوشی ویجت نصبی نداریم؟</h2>
+      <p>اندروید ویجت صفحهٔ اصلی را فقط از اپ نصبیِ واقعی می‌پذیرد و آیفون برنامهٔ پس‌زمینه را زود می‌بندد. هیچ سایتی نمی‌تواند پنجره‌ای همیشه‌روی‌صفحه روی گوشی بگذارد. روی ویندوز این محدودیت وجود ندارد.</p>
+    </header>
+    <div class="table-wrap reveal">
+      <table class="cmp">
+        <thead><tr><th>قابلیت</th><th>لپ‌تاپ ویندوز</th><th>گوشی</th></tr></thead>
+        <tbody>
+          <tr><td>ویجت داخل خود سایت</td><td><span class="yes">دارد</span></td><td><span class="yes">دارد</span></td></tr>
+          <tr><td>شعلهٔ همیشه روی بقیهٔ پنجره‌ها</td><td><span class="yes">دارد</span></td><td><span class="no">سیستم‌عامل اجازه نمی‌دهد</span></td></tr>
+          <tr><td>یادآوری وقتی برنامه بسته است</td><td><span class="yes">دارد</span></td><td><span class="yes">با نصب برنامه و روشن‌کردن اعلان</span></td></tr>
+          <tr><td>یادآوری بدون اینترنت</td><td><span class="yes">دارد</span></td><td><span class="yes">با یادآور تقویمی</span></td></tr>
+          <tr><td>ویجت روی صفحهٔ اصلی</td><td><span class="mid">در برنامهٔ بعدی</span></td><td><span class="mid">نیاز به اپ اندروید جدا دارد</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="alt-grid">
+      <article class="alt reveal"><h3>نصب برنامه روی گوشی</h3><p>در تیکوچی دکمهٔ «نصب روی گوشی» را بزن؛ بعد اعلان را روشن کن تا حتی با مرورگر بسته یادت بیندازد.</p></article>
+      <article class="alt reveal"><h3>یادآور تقویمی</h3><p>از ابزارها → «یادآور تقویم» فایل را بگیر و به تقویم گوشی اضافه کن؛ خود گوشی سر ساعت خبرت می‌کند، حتی آفلاین.</p></article>
+      <article class="alt reveal"><h3>ویجت داخل سایت</h3><p>همان شعله روی گوشی هم داخل سایت هست؛ کوچک می‌شود، مزاحم نیست و با یک ضربه پنلش باز می‌شود.</p></article>
+    </div>
+  </section>
+
+  <section class="section" id="trust" data-accent="cyan">
+    <header class="sec-head reveal">
+      <span class="eyebrow">اعتماد و مشخصات</span>
+      <h2>چه چیزی روی دستگاهت می‌نشیند</h2>
+    </header>
+    <div class="trust-grid">
+      <div class="trust-card reveal">
+        <h3>مشخصات فایل</h3>
+        <dl>
+          <div><dt>نام</dt><dd>TikoWidget.exe</dd></div>
+          <div><dt>حجم</dt><dd id="trustSize">حدود ۱۸ مگابایت</dd></div>
+          <div><dt>سیستم</dt><dd>ویندوز ۱۰ و ۱۱ — ۶۴ بیتی</dd></div>
+          <div><dt>پیش‌نیاز</dt><dd>هیچ؛ پایتون لازم نیست</dd></div>
+          <div><dt>ساخت</dt><dd>خودکار از همین مخزن عمومی</dd></div>
+        </dl>
+      </div>
+      <div class="trust-card reveal">
+        <h3>حریم خصوصی</h3>
+        <ul class="ticks">
+          <li>عادت‌ها و یادداشت‌هایت هرگز از مرورگر بیرون نمی‌روند.</li>
+          <li>برنامه فقط یک خلاصهٔ کوچک می‌خواند: تعداد کار مانده، استریک و سطح.</li>
+          <li>هیچ تبلیغ، ردیاب یا حساب کاربری اجباری ندارد.</li>
+          <li>کد منبع کامل باز است و همان چیزی است که ساخته می‌شود.</li>
+        </ul>
+        <a class="btn btn-ghost btn-sm" href="https://github.com/mahd349/tiko/blob/main/desktop/tiko_widget.pyw" target="_blank" rel="noopener">دیدن کد منبع</a>
+      </div>
+      <div class="trust-card reveal">
+        <h3>آینه‌های دانلود</h3>
+        <p>اگر دانلود اصلی شروع نشد، این‌ها همان فایل هستند:</p>
+        <div class="mirrors">
+          <a class="btn btn-ghost btn-sm" href="/downloads/TikoWidget.exe" download>دانلود از خود سایت</a>
+          <a class="btn btn-ghost btn-sm" href="https://cdn.jsdelivr.net/gh/mahd349/tiko@main/downloads/TikoWidget.exe" download>آینهٔ jsDelivr</a>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/mahd349/tiko/releases/download/desktop-latest/TikoWidget.exe" download>آینهٔ گیت‌هاب</a>
+        </div>
+        <p class="tip">برنامهٔ سبک است: یک پنجرهٔ کوچک با انیمیشن آرام؛ اگر لپ‌تاپت قدیمی است، در تنظیمات «حرکت» را خاموش کن.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" data-accent="magenta">
+    <header class="sec-head reveal">
+      <span class="eyebrow">سؤال‌های پرتکرار</span>
+      <h2>هرچه معمولاً پرسیده می‌شود</h2>
+    </header>
+    <div class="faq">
+      <details class="reveal"><summary>این فایل امن است؟</summary><p>کد منبعش در مخزن عمومی است و همان کد به‌صورت خودکار روی سرورهای گیت‌هاب ساخته می‌شود؛ چیزی دستی اضافه نمی‌شود. برنامه نه نصب‌کننده دارد، نه به رجیستری دست می‌زند، نه جای دیگری فایل می‌نویسد.</p></details>
+      <details class="reveal"><summary>ویندوز پیام «ناشناس» می‌دهد، طبیعی است؟</summary><p>بله. امضای دیجیتال هزینهٔ سالانه دارد و تیکوچی رایگان است. روی «اطلاعات بیشتر» و بعد «اجرا» بزن. اگر آنتی‌ویروس گیر داد، پوشهٔ برنامه را در فهرست استثنا بگذار.</p></details>
+      <details class="reveal"><summary>بدون اینترنت کار می‌کند؟</summary><p>بله، اگر در سایت «انتخاب پوشه» را زده باشی. آن‌وقت سایت یک فایل کوچک وضعیت در همان پوشه می‌نویسد و برنامه از آن می‌خواند. بدون آن فایل، برنامه به اینترنت نیاز دارد تا خلاصه را بگیرد.</p></details>
+      <details class="reveal"><summary>عکس‌های شعله از کجا می‌آید؟</summary><p>مدیر تیکوچی عکس‌ها را در پنل منتشر می‌کند و برنامه خودش آن‌ها را می‌گیرد و در پوشهٔ <code>moods</code> کنار خودش ذخیره می‌کند. اگر عکسی نباشد، همان شعلهٔ برداری را می‌کشد.</p></details>
+      <details class="reveal"><summary>روی مک یا لینوکس هم اجرا می‌شود؟</summary><p>فایل اجرایی فقط برای ویندوز ساخته می‌شود. روی مک و لینوکس می‌توانی فایل <code>tiko_widget.pyw</code> را با پایتون ۳ اجرا کنی؛ همان رابط را می‌دهد.</p></details>
+      <details class="reveal"><summary>چطور حذفش کنم؟</summary><p>راست‌کلیک → خروج، بعد پوشه‌اش را پاک کن. هیچ چیزی در ویندوز باقی نمی‌ماند. اگر می‌خواهی هر بار روشن شود، فقط یک میان‌بر در پوشهٔ Startup گذاشته‌ای که آن را هم می‌توانی برداری.</p></details>
+      <details class="reveal"><summary>سیستم را کند نمی‌کند؟</summary><p>یک پنجرهٔ کوچک با انیمیشن آرام است و وقتی تب سایت بسته باشد فقط هر چند دقیقه یک‌بار وضعیت را می‌خواند. با خاموش‌کردن «حرکت» عملاً بی‌مصرف می‌شود.</p></details>
+    </div>
+  </section>
+
+  <section class="cta-final">
+    <div class="cta-inner reveal">
+      <h2>شعله را ببر گوشهٔ صفحه‌ات</h2>
+      <p>رایگان، بدون ثبت‌نام، بدون ارسال داده.</p>
+      <a class="btn btn-primary btn-lg" href="/downloads/TikoWidget.exe" download data-dl>دانلود TikoWidget.exe</a>
+      <a class="cta-back" href="/">بازگشت به تیکوچی</a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <span>تیکوچی — ابزار فارسی پیگیری عادت</span>
+    <nav>
+      <a href="/">برنامه</a>
+      <a href="/rahnama/">مقاله‌ها</a>
+      <a href="/privacy/">حریم خصوصی</a>
+      <a href="/contact/">تماس</a>
+    </nav>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/desktop/desktop.js" defer></script>
+</body>
+</html>
