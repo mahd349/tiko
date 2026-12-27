@@ -1,11 +1,11 @@
 /* ================================================================
-ROUTINE — SERVICE WORKER v45
+ROUTINE — SERVICE WORKER v49
 Offline support + stale-while-revalidate caching.
 Admin message channel lives outside the app cache.
 Widget bridge: notification actions + summary mirror.
 Web push: receives server pushes and shows reminders.
 ================================================================ */
-const CACHE = "routine-v46";
+const CACHE = "routine-v49";
 
 try { importScripts("/assets/js/core/bridge.js"); } catch (e) {}
 
@@ -17,6 +17,7 @@ const CORE = [
   "/assets/css/main.css",
   "/assets/css/components.css",
   "/assets/css/widget.css",
+  "/assets/css/calendar-reminder.css",
   "/assets/js/ui/icons.js",
   "/assets/js/core/utils.js",
   "/assets/js/core/calendar.js",
@@ -55,10 +56,13 @@ const CORE = [
   "/assets/js/features/widget.js",
   "/assets/js/features/widget-install.js",
   "/assets/js/features/widget-settings-entry.js",
+  "/assets/js/features/widget-custom-art.js",
   "/assets/js/features/presence.js",
   "/assets/js/features/messages.js",
   "/assets/js/features/push.js",
   "/assets/js/features/desktop-link.js",
+  "/assets/js/features/calendar-reminder.js",
+  "/assets/js/features/tiko-loader.js",
   "/rahnama/styles.css",
   "/rahnama/index.html",
   "/rahnama/chand-rooz-adat/",
