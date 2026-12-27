@@ -47,6 +47,15 @@ service cloud.firestore {
       allow delete: if isAdmin() || owner(uid);
     }
 
+    match /desktopLinks/{codeId} {
+      allow get: if codeId.size() >= 24;
+      allow list: if false;
+      allow create, update: if signedIn()
+        && codeId.size() >= 24
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     match /pushMeta/{docId} {
       allow read: if isAdmin();
       allow write: if false;
