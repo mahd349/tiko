@@ -146,3 +146,17 @@
 html[data-animations="off"] .tiko-widget *{animation:none !important}
 @media (prefers-reduced-motion:reduce){.tiko-widget *{animation:none !important;transition-duration:.01ms !important}}
 @media print{.tiko-widget{display:none !important}}
+
+.tiko-widget__custom-img{width:100%;height:100%;object-fit:contain;display:block;border-radius:50%;pointer-events:none}
+.tiko-art-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.tiko-art-preview{width:64px;height:64px;flex:0 0 auto;display:grid;place-items:center;border-radius:18px;
+  background:var(--surface-2);border:1px solid var(--border);overflow:hidden}
+.tiko-art-preview img,.tiko-art-preview svg{width:52px;height:52px;object-fit:contain}
+.tiko-art-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tiko-flame.is-frozen{filter:drop-shadow(0 0 6px rgba(52,213,255,.55)) saturate(.75)}
+.tiko-flame.is-frozen .flame-red{opacity:.32}
+.tiko-flame.is-frozen .flame-blue{opacity:1}
+.tiko-flame.is-frozen .tk-spark{opacity:.5}
+.tiko-flame[data-mood="frozen"] .flame-red,
+.tiko-flame[data-mood="frozen"] .flame-blue,
+.tiko-flame[data-mood="frozen"] .flame-core{animation-duration:5s}
