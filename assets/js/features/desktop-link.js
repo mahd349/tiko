@@ -183,6 +183,7 @@
       '<div class="modal-section-title">' + icon('phone', 16) + ' ' + L('ویجت روی دسکتاپ', 'Desktop widget') + '</div>' +
       '<div class="modal-item" style="display:block">' +
         '<p class="form-hint" style="margin:0 0 10px">' + L('برنامهٔ کوچک دسکتاپ را دانلود کن، بعد این کد را داخلش وارد کن تا همیشه وضعیت امروز را کنار صفحه ببینی.', 'Download the small desktop app, then enter this code inside it.') + '</p>' +
+          '<a class="btn btn-ghost btn-sm" href="/desktop/" style="margin-bottom:10px">' + L('صفحهٔ دانلود برنامهٔ دسکتاپ', 'Desktop app download page') + '</a>' +
         (c
           ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code id="twDeskCode" style="flex:1;min-width:0;direction:ltr;font-size:12px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);overflow-wrap:anywhere">' + esc(c) + '</code>' +
             '<button class="btn btn-ghost btn-sm" id="twDeskCopy">' + L('کپی', 'Copy') + '</button></div>'
