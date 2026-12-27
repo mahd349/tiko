@@ -34,6 +34,7 @@
       <button class="tab" data-view="users">کاربرها</button>
       <button class="tab" data-view="feedback">بازخوردها <span class="pill" id="fbPill"></span></button>
       <button class="tab" data-view="messages">پیام‌ها</button>
+            <button class="tab" data-view="art">تصویرها</button>
     </nav>
     <div class="top-actions">
       <span class="who" id="who"></span>
@@ -127,6 +128,9 @@
         </article>
       </div>
     </section>
+        <section class="view" id="view-art">
+      <div id="artRoot"><div class="empty">در حال آماده‌سازی…</div></div>
+    </section>
   </main>
 </div>
 
@@ -144,5 +148,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 <script src="/admin/admin.js"></script>
+<script src="/admin/admin-art.js"></script>
 </body>
 </html>
