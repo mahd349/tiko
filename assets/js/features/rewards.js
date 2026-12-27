@@ -88,6 +88,7 @@ points: [
 var REWARDS = [
 { id: "bg-saturn", level: 2, type: "background", icon: "sparkle", fa: "پس‌زمینهٔ سیاره ذره‌ای", en: "Particle Saturn background", dfa: "یک سیارهٔ حلقه‌دار ساخته‌شده از ذره‌ها پشت داشبوردت.", den: "A ringed planet made of particles behind your dashboard." },
 { id: "bg-fireball", level: 3, type: "background", icon: "flame", fa: "پس‌زمینهٔ گوی آتشین", en: "Toon fireball background", dfa: "گوی آتش سبک کارتونی با هالهٔ نور.", den: "A toon-shaded fireball with a bloom halo." },
+{ id: "widget-art", level: 3, type: "feature", icon: "sparkle", fa: "تصویر دلخواه ویجت", en: "Custom widget image", dfa: "عکس دلخواهت را روی ویجت بگذار؛ فقط روی همین دستگاه می‌ماند.", den: "Put your own image on the widget; it stays on this device." },
 { id: "autosave", level: 4, type: "feature", icon: "save", fa: "ذخیرهٔ خودکار", en: "Auto-save", dfa: "اسنپ‌شات خودکار روی همین دستگاه؛ بعد از باز شدن، خودت روشنش کن (پیش‌فرض خاموش).", den: "Automatic snapshots on this device; after unlocking you turn it on yourself (off by default)." },
 { id: "book-atomic", level: 5, type: "book", book: "atomic", icon: "book", fa: "کتاب‌خانه: عادت‌های اتمی", en: "Library: Atomic Habits", dfa: "ایده‌های کلیدی کتاب، به قلم تیم تیکوچی.", den: "Key ideas of the book, written by the TikoChi team." },
 { id: "book-deep", level: 6, type: "book", book: "deep", icon: "book", fa: "کتاب‌خانه: کار عمیق", en: "Library: Deep Work", dfa: "ایده‌های کلیدی کتاب، به قلم تیم تیکوچی.", den: "Key ideas of the book, written by the TikoChi team." },
