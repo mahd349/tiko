@@ -389,7 +389,8 @@
       lastSig = sig;
       if (refs.char) refs.char.innerHTML = window.TikoFlame ? window.TikoFlame.render(d) : '<span style="font-size:30px">🔥</span>';
     }
-
+    if (window.TikoCustomArt) window.TikoCustomArt.paint(refs.char);
+    
     var bucket = bucketOf(d);
     if (bucket !== lastBucket) { lastBucket = bucket; bucketTurn++; }
     var pool = poolFor(bucket, d);
