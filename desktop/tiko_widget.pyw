@@ -15,6 +15,8 @@ API_KEY = "AIzaSyCWvWs37fGaX1WvcFMB2vtuB74gQoL3Uq8"
 PROJECT = "tiko-76324"
 SITE = "https://tiko-chi.vercel.app/"
 MAGIC = "#010203"
+ART_BASE = "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents/widgetArt/" % PROJECT
+ART_DIRTY = threading.Event()
 
 DEFAULTS = {
     "code": "", "file": "", "x": None, "y": None, "size": 84,
