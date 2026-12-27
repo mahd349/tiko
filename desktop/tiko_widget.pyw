@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""TikoChi Desktop Widget — always-on-top flame companion. No heavy deps."""
+"""TikoChi Desktop Widget — image-first flame companion."""
 import json, sys, time, math, threading, queue, socket, webbrowser
 from pathlib import Path
 import tkinter as tk
@@ -8,16 +8,16 @@ APP_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path
 LIB_DIR = Path(r"D:\project\library")
 if LIB_DIR.exists():
     sys.path.insert(0, str(LIB_DIR))
+MOODS = APP_DIR / "moods"
 
 CFG_PATH = APP_DIR / "tiko_widget_config.json"
 API_KEY = "AIzaSyCWvWs37fGaX1WvcFMB2vtuB74gQoL3Uq8"
 PROJECT = "tiko-76324"
 SITE = "https://tiko-chi.vercel.app/"
 MAGIC = "#010203"
-W, H = 184, 214
 
 DEFAULTS = {
-    "code": "", "file": "", "x": None, "y": None, "size": 108,
+    "code": "", "file": "", "x": None, "y": None, "size": 84,
     "anim": True, "remind": True, "time": "20:00",
     "quiet": True, "qfrom": 23, "qto": 7,
     "snooze_until": 0, "last_reminded": "", "topmost": True
@@ -26,18 +26,23 @@ DEFAULTS = {
 try:
     import arabic_reshaper
     from bidi.algorithm import get_display
-    def fa(t): return get_display(arabic_reshaper.reshape(str(t)))
+    def shape(t): return get_display(arabic_reshaper.reshape(str(t)))
+    HAS_FA = True
 except Exception:
-    def fa(t): return str(t)
+    def shape(t): return str(t)
+    HAS_FA = False
 
-def digits(t):
-    return str(t).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+def label(fa_text, en_text):
+    return shape(fa_text) if HAS_FA else en_text
 
 def load_cfg():
     try:
-        return dict(DEFAULTS, **json.loads(CFG_PATH.read_text(encoding="utf-8")))
+        c = dict(DEFAULTS, **json.loads(CFG_PATH.read_text(encoding="utf-8")))
     except Exception:
-        return dict(DEFAULTS)
+        c = dict(DEFAULTS)
+    if int(c.get("size", 84)) > 100:
+        c["size"] = 84
+    return c
 
 def save_cfg(c):
     try:
@@ -61,7 +66,6 @@ def fs_value(v):
     if "integerValue" in v: return int(v["integerValue"])
     if "doubleValue" in v: return float(v["doubleValue"])
     if "booleanValue" in v: return bool(v["booleanValue"])
-    if "timestampValue" in v: return v["timestampValue"]
     if "mapValue" in v: return {k: fs_value(x) for k, x in v["mapValue"].get("fields", {}).items()}
     if "arrayValue" in v: return [fs_value(x) for x in v["arrayValue"].get("values", [])]
     return None
@@ -77,7 +81,6 @@ def normalize(raw, source):
         "next": str(s.get("nextName") or ""),
         "level": int(raw.get("level") or s.get("level") or 0),
         "updatedAt": int(raw.get("updatedAt") or 0),
-        "time": str(raw.get("time") or CFG.get("time") or "20:00"),
         "source": source
     }
 
@@ -99,91 +102,92 @@ def read_cloud():
            % (PROJECT, code, API_KEY))
     with urllib.request.urlopen(url, timeout=20) as r:
         doc = json.loads(r.read().decode("utf-8"))
-    fields = {k: fs_value(v) for k, v in doc.get("fields", {}).items()}
-    return normalize(fields, "cloud")
+    return normalize({k: fs_value(v) for k, v in doc.get("fields", {}).items()}, "cloud")
 
 
 def worker():
     while not STOP.is_set():
         st = None
-        try:
-            st = read_local()
-        except Exception:
-            st = None
+        try: st = read_local()
+        except Exception: st = None
         if st is None:
-            try:
-                st = read_cloud()
-            except Exception:
-                st = None
-        if st is not None:
-            Q.put(st)
+            try: st = read_cloud()
+            except Exception: st = None
+        if st is not None: Q.put(st)
         time.sleep(5 if CFG.get("file") else 60)
 
 
-def bucket(d, hour):
-    if d is None: return "offline"
-    if d["total"] == 0: return "empty"
-    if d["allDone"]: return "done-morning" if hour < 12 else "done"
-    if (hour >= 21 or hour < 4) and d["remaining"] == d["total"]: return "sharp"
-    if hour >= 22 or hour < 5: return "late"
-    if hour >= 18 and d["remaining"] <= 2 and d["streak"] > 0: return "risk"
-    if d["remaining"] == 1: return "almost"
-    if hour < 12: return "morning"
-    if hour < 17: return "noon"
-    return "evening"
+def mood_of(d, hour):
+    if d is None: return "sleepy"
+    if d["total"] == 0: return "calm"
+    if d["allDone"]: return "proud"
+    if (hour >= 21 or hour < 4) and d["remaining"] == d["total"]: return "worried"
+    if hour >= 22 or hour < 5: return "sleepy"
+    if hour >= 18 and d["remaining"] <= 2 and d["streak"] > 0: return "worried"
+    if d["remaining"] == 1: return "excited"
+    return "calm"
 
 
 def message(d, hour):
-    b = bucket(d, hour)
-    n = digits(d["remaining"]) if d else "۰"
-    s = digits(d["streak"]) if d else "۰"
-    return {
-        "offline": "هنوز به تیکوچی وصل نشده‌ام.",
-        "empty": "هنوز عادتی نساختی. شروع کنیم؟",
-        "done-morning": "چه پرانرژی! امروز رو زود بستی.",
-        "done": "آفرین! امروز کامل شد.",
-        "sharp": "یه کاری بکن، این‌قدر تنبل نباش!",
-        "late": "شب شده و " + n + " تا مونده. یکیش رو ببند.",
-        "risk": "استریک " + s + " روزه در خطره! " + n + " تا مونده.",
-        "almost": "فقط یکی مونده! تمومش کن.",
-        "morning": "صبح بخیر! " + n + " کار برای امروز.",
-        "noon": n + " تا مونده. یکیش رو ببند.",
-        "evening": "عصر شد؛ " + n + " تا مونده."
-    }.get(b, "")
+    if d is None: return ("هنوز وصل نشده‌ام.", "Not connected yet.")
+    if d["total"] == 0: return ("هنوز عادتی نساختی.", "No habits yet.")
+    if d["allDone"]: return ("آفرین! امروز کامل شد.", "All done today!")
+    n = str(d["remaining"])
+    if (hour >= 21 or hour < 4) and d["remaining"] == d["total"]:
+        return ("یه کاری بکن، این‌قدر تنبل نباش!", "Come on, do something!")
+    return (n + " کار تا پایان امروز مونده.", n + " things left for today.")
 
 
-def mood_of(d, hour):
-    b = bucket(d, hour)
-    if b in ("done", "done-morning"): return "proud"
-    if b == "sharp": return "angry"
-    if b == "late": return "sleepy"
-    if b == "risk": return "worried"
-    if b == "almost": return "excited"
-    if b == "offline": return "sleepy"
-    return "calm"
+def bez(p0, p1, p2, p3, n=9):
+    out = []
+    for i in range(n + 1):
+        t = i / n; u = 1 - t
+        out.append((u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0],
+                    u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1]))
+    return out
+
+DROP = (bez((0,-22),(9,-9),(13,-1),(13,7)) + bez((13,7),(13,16),(7,21),(0,21)) +
+        bez((0,21),(-7,21),(-13,16),(-13,7)) + bez((-13,7),(-13,-1),(-9,-9),(0,-22)))
+SPARK = (bez((0,-4),(2,-2),(2.5,0),(1.5,2)) + bez((1.5,2),(0.8,3.4),(-0.8,3.4),(-1.5,2)) +
+         bez((-1.5,2),(-2.5,0),(-2,-2),(0,-4)))
+HOOD = (bez((48,26),(60,30),(66,40),(64,50)) + bez((64,50),(62,58),(54,64),(48,68)) +
+        bez((48,68),(42,64),(34,58),(32,50)) + bez((32,50),(30,40),(36,30),(48,26)))
+SWIRL_R = bez((18,82),(26,90),(46,92),(62,86)) + bez((62,86),(48,94),(26,92),(18,82))
+SWIRL_B = bez((78,82),(70,90),(50,92),(34,86)) + bez((34,86),(48,94),(70,92),(78,82))
+
+RED, RED2, BLUE, BLUE2, DARK = "#ff3b45", "#ff7a4a", "#1e9bff", "#5adcff", "#090719"
+
+EYES = {
+    "calm":   [[(37,49),(46,45.5),(45,50.5),(38.5,51.5)], [(59,49),(50,45.5),(51,50.5),(57.5,51.5)]],
+    "proud":  [[(37,49),(46,45.5),(45,50.5),(38.5,51.5)], [(59,49),(50,45.5),(51,50.5),(57.5,51.5)]],
+    "excited":[[(37,48.5),(46,44.5),(45,50.5),(38.5,51.5)], [(59,48.5),(50,44.5),(51,50.5),(57.5,51.5)]],
+    "worried":[[(39,49.5),(45,47.5),(44.5,50.5),(40,51)], [(57,49.5),(51,47.5),(51.5,50.5),(56,51)]],
+    "sleepy": [[(38,49),(46,47.5),(45,50.5),(38.5,51)], [(58,49),(50,47.5),(51,50.5),(57.5,51)]],
+}
 
 
 class Widget:
     def __init__(self):
+        self.size = int(CFG.get("size", 84))
+        self.win = self.size + 16
         self.root = tk.Tk()
         self.root.overrideredirect(True)
         self.root.configure(bg=MAGIC)
         self.root.attributes("-topmost", bool(CFG.get("topmost", True)))
-        try:
-            self.root.attributes("-transparentcolor", MAGIC)
-        except tk.TclError:
-            pass
-        self.cv = tk.Canvas(self.root, width=W, height=H, bg=MAGIC, highlightthickness=0, bd=0)
+        try: self.root.attributes("-transparentcolor", MAGIC)
+        except tk.TclError: pass
+        self.cv = tk.Canvas(self.root, width=self.win, height=self.win, bg=MAGIC, highlightthickness=0, bd=0)
         self.cv.pack()
-        x = CFG.get("x"); y = CFG.get("y")
+        x, y = CFG.get("x"), CFG.get("y")
         if x is None or y is None:
-            x = self.root.winfo_screenwidth() - W - 24
-            y = self.root.winfo_screenheight() - H - 80
-        self.root.geometry("%dx%d+%d+%d" % (W, H, int(x), int(y)))
+            x = self.root.winfo_screenwidth() - self.win - 26
+            y = self.root.winfo_screenheight() - self.win - 90
+        self.root.geometry("%dx%d+%d+%d" % (self.win, self.win, int(x), int(y)))
         self.data = None
         self.t = 0.0
         self.drag = None
-        self.font = ("Vazirmatn", 9) if "Vazirmatn" in self.root.tk.call("font", "families") else ("Tahoma", 9)
+        self.img_cache = {}
+        self.photo = None
 
         self.cv.bind("<Button-1>", self.down)
         self.cv.bind("<B1-Motion>", self.move)
@@ -192,12 +196,12 @@ class Widget:
         self.cv.bind("<Button-3>", self.menu)
 
         m = tk.Menu(self.root, tearoff=0)
-        m.add_command(label=fa("باز کردن تیکوچی"), command=lambda: webbrowser.open(SITE))
-        m.add_command(label=fa("تنظیمات اتصال"), command=self.settings)
-        m.add_command(label=fa("یک ساعت ساکت شو"), command=lambda: self.snooze(3600))
-        m.add_command(label=fa("تا فردا ساکت شو"), command=self.snooze_morning)
+        m.add_command(label=label("باز کردن تیکوچی", "Open TikoChi"), command=lambda: webbrowser.open(SITE))
+        m.add_command(label=label("تنظیمات اتصال", "Connection settings"), command=self.settings)
+        m.add_command(label=label("یک ساعت ساکت شو", "Quiet for 1 hour"), command=lambda: self.snooze(3600))
+        m.add_command(label=label("تا فردا ساکت شو", "Quiet until tomorrow"), command=self.snooze_morning)
         m.add_separator()
-        m.add_command(label=fa("خروج"), command=self.quit)
+        m.add_command(label=label("خروج", "Exit"), command=self.quit)
         self.menu_obj = m
 
         threading.Thread(target=worker, daemon=True).start()
@@ -210,8 +214,7 @@ class Widget:
         self.root.geometry("+%d+%d" % (ox + e.x_root - sx, oy + e.y_root - sy))
     def up(self, e):
         self.drag = None
-        CFG["x"] = self.root.winfo_x(); CFG["y"] = self.root.winfo_y()
-        save_cfg(CFG)
+        CFG["x"] = self.root.winfo_x(); CFG["y"] = self.root.winfo_y(); save_cfg(CFG)
     def menu(self, e):
         try: self.menu_obj.tk_popup(e.x_root, e.y_root)
         finally: self.menu_obj.grab_release()
@@ -219,8 +222,9 @@ class Widget:
         CFG["snooze_until"] = int(time.time()) + sec; save_cfg(CFG)
     def snooze_morning(self):
         lt = time.localtime()
-        target = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + (1 if lt.tm_hour >= 7 else 0), 7, 0, 0, 0, 0, -1))
-        CFG["snooze_until"] = int(target); save_cfg(CFG)
+        day = lt.tm_mday + (1 if lt.tm_hour >= 7 else 0)
+        CFG["snooze_until"] = int(time.mktime((lt.tm_year, lt.tm_mon, day, 7, 0, 0, 0, 0, -1)))
+        save_cfg(CFG)
     def quit(self):
         STOP.set(); self.root.destroy()
 
@@ -229,91 +233,130 @@ class Widget:
         win.title("TikoChi")
         win.configure(bg="#0b1020")
         win.attributes("-topmost", True)
-        win.geometry("340x300")
+        win.geometry("340x310")
+        f = ("Tahoma", 9)
         vars_ = {}
-        rows = [("code", "کد اتصال"), ("file", "مسیر فایل محلی"), ("time", "ساعت یادآوری")]
-        for i, (k, label) in enumerate(rows):
-            tk.Label(win, text=fa(label), bg="#0b1020", fg="#aab6ce", font=self.font).place(x=14, y=14 + i * 52)
+        rows = [("code", "کد اتصال", "Pairing code"),
+                ("file", "مسیر فایل محلی", "Local file path"),
+                ("time", "ساعت یادآوری", "Reminder time"),
+                ("size", "اندازه", "Size")]
+        for i, (k, fa_t, en_t) in enumerate(rows):
+            tk.Label(win, text=label(fa_t, en_t), bg="#0b1020", fg="#aab6ce", font=f).place(x=14, y=10 + i * 50)
             v = tk.StringVar(value=str(CFG.get(k, "")))
             tk.Entry(win, textvariable=v, bg="#111830", fg="#f8fafc", insertbackground="#f8fafc",
-                     relief="flat", width=42).place(x=14, y=36 + i * 52)
+                     relief="flat", width=42).place(x=14, y=30 + i * 50)
             vars_[k] = v
         anim = tk.BooleanVar(value=bool(CFG.get("anim", True)))
         rem = tk.BooleanVar(value=bool(CFG.get("remind", True)))
         top = tk.BooleanVar(value=bool(CFG.get("topmost", True)))
-        for i, (var, label) in enumerate([(anim, "انیمیشن"), (rem, "یادآوری"), (top, "همیشه روی صفحه")]):
-            tk.Checkbutton(win, text=fa(label), variable=var, bg="#0b1020", fg="#f8fafc",
+        for i, (var, fa_t, en_t) in enumerate([(anim, "انیمیشن", "Motion"), (rem, "یادآوری", "Remind"), (top, "روی صفحه", "On top")]):
+            tk.Checkbutton(win, text=label(fa_t, en_t), variable=var, bg="#0b1020", fg="#f8fafc",
                            selectcolor="#111830", activebackground="#0b1020", activeforeground="#fff",
-                           font=self.font, relief="flat").place(x=14 + i * 108, y=182)
+                           font=f, relief="flat").place(x=14 + i * 108, y=214)
         def save():
             for k, v in vars_.items(): CFG[k] = v.get().strip()
+            try: CFG["size"] = max(48, min(100, int(CFG["size"])))
+            except Exception: CFG["size"] = 84
             CFG["anim"] = bool(anim.get()); CFG["remind"] = bool(rem.get()); CFG["topmost"] = bool(top.get())
             save_cfg(CFG)
             self.root.attributes("-topmost", CFG["topmost"])
             win.destroy()
-        tk.Button(win, text=fa("ذخیره"), command=save, bg="#8b5cf6", fg="#fff",
-                  relief="flat", width=14, font=self.font).place(x=14, y=232)
-        tk.Button(win, text=fa("بستن"), command=win.destroy, bg="#1b2440", fg="#aab6ce",
-                  relief="flat", width=10, font=self.font).place(x=180, y=232)
+            self.quit()
+            try:
+                import subprocess
+                subprocess.Popen([sys.executable, str(Path(__file__).resolve())])
+            except Exception:
+                pass
+        tk.Button(win, text=label("ذخیره", "Save"), command=save, bg="#8b5cf6", fg="#fff",
+                  relief="flat", width=14, font=f).place(x=14, y=258)
+        tk.Button(win, text=label("بستن", "Close"), command=win.destroy, bg="#1b2440", fg="#aab6ce",
+                  relief="flat", width=10, font=f).place(x=180, y=258)
 
-    def flame(self, mood, pct):
-        cv = self.cv; cv.delete("all")
-        s = float(CFG.get("size", 108))
-        cx, cy = W / 2, 76
-        bob = math.sin(self.t * 1.6) * 2 if CFG.get("anim") else 0
-        cy += bob
-        def pts(seq, dx=0.0):
-            return [(cx + (p[0] + dx) * s, cy + p[1] * s) for p in seq]
-        red = [(-0.04, -0.50), (-0.22, -0.22), (-0.34, 0.02), (-0.30, 0.26), (-0.14, 0.42),
-               (0.00, 0.30), (-0.10, 0.10), (-0.12, -0.16)]
-        blue = [(0.04, -0.56), (0.22, -0.24), (0.34, 0.00), (0.30, 0.26), (0.14, 0.42),
-                (0.00, 0.30), (0.10, 0.08), (0.12, -0.18)]
-        hood = [(0.00, -0.20), (0.16, -0.02), (0.13, 0.20), (0.00, 0.32), (-0.13, 0.20), (-0.16, -0.02)]
-        sway = math.sin(self.t * 2.0) * 0.012 if CFG.get("anim") else 0
-        cv.create_polygon(pts(red, -sway), fill="#ff304d", outline="", smooth=True)
-        cv.create_polygon(pts(blue, sway), fill="#168bff", outline="", smooth=True)
-        cv.create_polygon(pts(hood), fill="#090719", outline="", smooth=True)
-        e = 0.055 * s
-        if mood == "sleepy":
-            cv.create_line(cx - 0.11 * s, cy + 0.03 * s, cx - 0.03 * s, cy + 0.04 * s, fill="#fff", width=2)
-            cv.create_line(cx + 0.03 * s, cy + 0.04 * s, cx + 0.11 * s, cy + 0.03 * s, fill="#fff", width=2)
-        elif mood == "angry":
-            cv.create_polygon(cx - 0.13 * s, cy - 0.02 * s, cx - 0.02 * s, cy + 0.05 * s,
-                              cx - 0.03 * s, cy + 0.09 * s, cx - 0.13 * s, cy + 0.04 * s, fill="#fff", outline="")
-            cv.create_polygon(cx + 0.13 * s, cy - 0.02 * s, cx + 0.02 * s, cy + 0.05 * s,
-                              cx + 0.03 * s, cy + 0.09 * s, cx + 0.13 * s, cy + 0.04 * s, fill="#fff", outline="")
-        elif mood == "worried":
-            cv.create_polygon(cx - 0.12 * s, cy + 0.01 * s, cx - 0.03 * s, cy + 0.04 * s,
-                              cx - 0.04 * s, cy + 0.08 * s, cx - 0.12 * s, cy + 0.06 * s, fill="#fff", outline="")
-            cv.create_polygon(cx + 0.12 * s, cy + 0.01 * s, cx + 0.03 * s, cy + 0.04 * s,
-                              cx + 0.04 * s, cy + 0.08 * s, cx + 0.12 * s, cy + 0.06 * s, fill="#fff", outline="")
-        else:
-            h = e * (1.3 if mood == "excited" else 1.0)
-            cv.create_polygon(cx - 0.12 * s, cy, cx - 0.02 * s, cy - h * 0.4,
-                              cx - 0.03 * s, cy + h, cx - 0.12 * s, cy + h * 0.7, fill="#fff", outline="")
-            cv.create_polygon(cx + 0.12 * s, cy, cx + 0.02 * s, cy - h * 0.4,
-                              cx + 0.03 * s, cy + h, cx + 0.12 * s, cy + h * 0.7, fill="#fff", outline="")
-        if mood == "excited" and CFG.get("anim"):
-            for i, (dx, dy, col) in enumerate([(-0.36, -0.34, "#ff6038"), (0.36, -0.30, "#34d5ff")]):
-                r = 2 + math.sin(self.t * 3 + i) * 1
-                cv.create_oval(cx + dx * s - r, cy + dy * s - r, cx + dx * s + r, cy + dy * s + r, fill=col, outline="")
-        ring = "#22c55e" if mood == "proud" else "#8b5cf6"
-        cv.create_arc(cx - 0.46 * s, cy - 0.46 * s, cx + 0.46 * s, cy + 0.46 * s,
-                      start=90, extent=-359.9, style="arc", outline="#1e2740", width=3)
-        if pct > 0:
-            cv.create_arc(cx - 0.46 * s, cy - 0.46 * s, cx + 0.46 * s, cy + 0.46 * s,
-                          start=90, extent=-360 * pct, style="arc", outline=ring, width=3)
+    def image(self, mood):
+        key = (mood, self.size)
+        if key in self.img_cache: return self.img_cache[key]
+        img = None
+        for name in (mood + ".png", "flame.png", "calm.png"):
+            p = MOODS / name
+            if p.exists():
+                try:
+                    im = tk.PhotoImage(file=str(p))
+                    f = max(1, int(round(im.width() / float(self.size))))
+                    if f > 1: im = im.subsample(f, f)
+                    img = im
+                    break
+                except Exception:
+                    img = None
+        self.img_cache[key] = img
+        return img
 
-    def bubble(self, text, sub):
+    def vector(self, mood, pct):
         cv = self.cv
-        cv.create_rectangle(8, 142, W - 8, 202, fill="#0b1020", outline="#2a3350")
-        cv.create_text(W / 2, 163, text=fa(text), fill="#f8fafc", font=self.font, width=W - 26, justify="center")
-        cv.create_text(W / 2, 191, text=fa(sub), fill="#73809a", font=("Tahoma", 8), width=W - 26)
+        s = self.size / 96.0
+        cx = self.win / 2.0
+        cy = self.win / 2.0 + (math.sin(self.t * 1.6) * 1.6 if CFG.get("anim") else 0)
+        def mp(p): return (cx + (p[0] - 48) * s, cy + (p[1] - 48) * s)
+        def drop(tx, ty, rot, sc, color):
+            a = math.radians(rot)
+            ca, sa = math.cos(a), math.sin(a)
+            pts = []
+            for (px, py) in DROP:
+                x, y = px * sc, py * sc
+                pts.append(mp((x * ca - y * sa + tx, x * sa + y * ca + ty)))
+            flat = [v for p in pts for v in p]
+            cv.create_polygon(flat, fill=color, outline="")
+        def poly(points, color):
+            flat = [v for p in points for v in mp(p)]
+            cv.create_polygon(flat, fill=color, outline="")
+        sway = math.sin(self.t * 2.0) * 1.2 if CFG.get("anim") else 0
+        poly(SWIRL_R, RED); poly(SWIRL_B, BLUE)
+        drop(44, 74, 180, 0.55, RED); drop(52, 74, 180, 0.55, BLUE)
+        drop(44 - sway, 18, -10, 0.9, RED); drop(36 - sway, 34, -24, 0.95, RED)
+        drop(30 - sway, 46, -38, 0.7, RED); drop(40 - sway, 40, -14, 0.45, RED2)
+        drop(52 + sway, 14, 8, 1.05, BLUE); drop(60 + sway, 34, 24, 0.95, BLUE)
+        drop(66 + sway, 46, 38, 0.7, BLUE); drop(56 + sway, 40, 14, 0.45, BLUE2)
+        poly(HOOD, DARK)
+        drop(52, 62, 150, 0.4, BLUE)
+        for eye in EYES.get(mood, EYES["calm"]): poly(eye, "#ffffff")
+        if mood == "worried":
+            for a, b in [((38,44),(45,45.8)), ((58,44),(51,45.8))]:
+                p1, p2 = mp(a), mp(b)
+                cv.create_line(p1[0], p1[1], p2[0], p2[1], fill="#ffffff", width=max(1, int(s * 1.4)))
+        if mood == "excited" or CFG.get("anim"):
+            for (tx, ty, rot, sc, col) in [(22,26,-20,1.0,RED), (74,24,20,1.0,BLUE),
+                                           (18,60,-30,0.7,RED2), (78,58,30,0.7,BLUE2)]:
+                a = math.radians(rot); ca, sa = math.cos(a), math.sin(a)
+                pts = []
+                for (px, py) in SPARK:
+                    x, y = px * sc, py * sc
+                    pts.append(mp((x * ca - y * sa + tx, x * sa + y * ca + ty)))
+                cv.create_polygon([v for p in pts for v in p], fill=col, outline="")
+        r = self.size * 0.52
+        box = (cx - r, cy - r, cx + r, cy + r)
+        cv.create_arc(*box, start=90, extent=-359.9, style="arc", outline="#1e2740", width=2)
+        if pct > 0:
+            cv.create_arc(*box, start=90, extent=-360 * pct, style="arc",
+                          outline=("#22c55e" if mood == "proud" else "#8b5cf6"), width=2)
+
+    def draw(self, mood, pct):
+        self.cv.delete("all")
+        img = self.image(mood)
+        if img is not None:
+            self.photo = img
+            self.cv.create_image(self.win / 2, self.win / 2, image=img)
+            r = self.size * 0.54
+            cx = cy = self.win / 2
+            self.cv.create_arc(cx - r, cy - r, cx + r, cy + r, start=90, extent=-359.9,
+                               style="arc", outline="#1e2740", width=2)
+            if pct > 0:
+                self.cv.create_arc(cx - r, cy - r, cx + r, cy + r, start=90, extent=-360 * pct,
+                                   style="arc", outline=("#22c55e" if mood == "proud" else "#8b5cf6"), width=2)
+        else:
+            self.vector(mood, pct)
 
     def tick(self):
         try:
-            while True:
-                self.data = Q.get_nowait()
+            while True: self.data = Q.get_nowait()
         except queue.Empty:
             pass
         self.t += 0.12
@@ -322,17 +365,9 @@ class Widget:
         pct = 0.0
         if d and d["total"]:
             pct = max(0.0, min(1.0, (d["total"] - d["remaining"]) / d["total"]))
-        self.flame(mood_of(d, hour), pct)
-        if d is None:
-            self.bubble("هنوز وصل نشده‌ام", "راست‌کلیک ← تنظیمات اتصال")
-        else:
-            age = time.time() * 1000 - d["updatedAt"] if d["updatedAt"] else 0
-            sub = ("سطح " + digits(d["level"]) + " · " if d["level"] else "") + digits(d["remaining"]) + " کار مانده"
-            if age > 36 * 3600 * 1000:
-                sub = "آخرین به‌روزرسانی: " + digits(int(age / 3600000)) + " ساعت پیش"
-            self.bubble(message(d, hour), sub)
+        self.draw(mood_of(d, hour), pct)
         self.maybe_remind(hour)
-        self.root.after(120, self.tick)
+        self.root.after(140, self.tick)
 
     def maybe_remind(self, hour):
         if not CFG.get("remind") or not self.data: return
@@ -348,19 +383,18 @@ class Widget:
         hh, mm = (CFG.get("time") or "20:00").split(":")
         if (lt.tm_hour, lt.tm_min) < (int(hh), int(mm)): return
         CFG["last_reminded"] = today; save_cfg(CFG)
+        fa_t, en_t = message(d, hour)
         pop = tk.Toplevel(self.root)
-        pop.overrideredirect(True)
-        pop.attributes("-topmost", True)
+        pop.overrideredirect(True); pop.attributes("-topmost", True)
         pop.configure(bg="#0b1020")
-        pop.geometry("300x120+%d+%d" % (self.root.winfo_x() - 120, self.root.winfo_y() - 130))
-        tk.Label(pop, text=fa(message(d, hour)), bg="#0b1020", fg="#f8fafc",
-                 font=self.font, wraplength=270, justify="center").pack(pady=(16, 8))
-        tk.Button(pop, text=fa("باشه"), command=pop.destroy, bg="#8b5cf6", fg="#fff",
-                  relief="flat", width=10, font=self.font).pack()
+        pop.geometry("280x110+%d+%d" % (max(10, self.root.winfo_x() - 100), max(10, self.root.winfo_y() - 120)))
+        tk.Label(pop, text=label(fa_t, en_t), bg="#0b1020", fg="#f8fafc",
+                 font=("Tahoma", 9), wraplength=250, justify="center").pack(pady=(16, 8))
+        tk.Button(pop, text=label("باشه", "OK"), command=pop.destroy, bg="#8b5cf6", fg="#fff",
+                  relief="flat", width=10, font=("Tahoma", 9)).pack()
         pop.after(20000, pop.destroy)
 
-    def run(self):
-        self.root.mainloop()
+    def run(self): self.root.mainloop()
 
 
 if __name__ == "__main__":
