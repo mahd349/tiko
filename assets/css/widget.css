@@ -7,7 +7,7 @@
   --w-text:var(--text, #f8fafc);
   --w-muted:var(--text-3, #73809a);
   position:fixed; left:0; top:0; width:var(--w-size); height:var(--w-size);
-  z-index:136; pointer-events:none; opacity:.84; contain:layout style;
+  z-index:230; pointer-events:none; opacity:.84; contain:layout style;
   transition:opacity .25s var(--ease, ease), width .25s var(--ease, ease), height .25s var(--ease, ease);
 }
 .tiko-widget:hover,.tiko-widget:focus-within,.tiko-widget.is-open{opacity:1}
