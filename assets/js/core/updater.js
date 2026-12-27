@@ -8,7 +8,7 @@ Keep MY_VERSION in sync with sw.js CACHE on every release.
 ================================================================ */
 (function () {
   "use strict";
-  var MY_VERSION = "routine-v46";
+  var MY_VERSION = "routine-v49";
   var RELOAD_GUARD = "pd_update_reload_at";
   var SAW_UPDATE = "pd_saw_update";
   var SEEN_ADMIN_MSG = "tiko_last_seen_admin_msg";
@@ -40,7 +40,6 @@ Keep MY_VERSION in sync with sw.js CACHE on every release.
     location.reload();
   }
 
-  /* پاک‌سازی کامل حافظهٔ پنهان + گرفتن نسخهٔ جدید — فقط با کلیک کاربر */
   function bustUrl() {
     try {
       var url = new URL(location.href);
@@ -61,7 +60,6 @@ Keep MY_VERSION in sync with sw.js CACHE on every release.
 
     var jobs = [];
 
-    // ۱) حذف تمام Cache Storage های این دامنه
     if (window.caches && caches.keys) {
       jobs.push(
         caches.keys()
@@ -72,7 +70,6 @@ Keep MY_VERSION in sync with sw.js CACHE on every release.
       );
     }
 
-    // ۲) فعال‌کردن سرویس‌ورکر جدید و گرفتن آخرین sw.js
     if ("serviceWorker" in navigator) {
       jobs.push(
         navigator.serviceWorker.getRegistration()
@@ -93,7 +90,7 @@ Keep MY_VERSION in sync with sw.js CACHE on every release.
     }
 
     Promise.all(jobs).then(go, go);
-    setTimeout(go, 4000); // اگر شبکه کند بود، کاربر معطل نماند
+    setTimeout(go, 4000);
   }
 
   function notifyUpdate(version) {
