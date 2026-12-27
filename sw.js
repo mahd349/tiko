@@ -5,7 +5,7 @@ Admin message channel lives outside the app cache.
 Widget bridge: notification actions + summary mirror.
 Web push: receives server pushes and shows reminders.
 ================================================================ */
-const CACHE = "routine-v45";
+const CACHE = "routine-v46";
 
 try { importScripts("/assets/js/core/bridge.js"); } catch (e) {}
 
@@ -58,6 +58,7 @@ const CORE = [
   "/assets/js/features/presence.js",
   "/assets/js/features/messages.js",
   "/assets/js/features/push.js",
+  "/assets/js/features/desktop-link.js",
   "/rahnama/styles.css",
   "/rahnama/index.html",
   "/rahnama/chand-rooz-adat/",
