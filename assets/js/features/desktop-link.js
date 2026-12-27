@@ -59,7 +59,7 @@
     return {
       summary: {
         remaining: d.remaining || 0, total: d.total || 0,
-        currentStreak: d.currentStreak || 0, allDone: !!d.allDone,
+        currentStreak: d.currentStreak || 0, bestStreak: d.bestStreak || 0, allDone: !!d.allDone,
         nextName: d.next ? String(d.next.name).slice(0, 120) : ''
       },
       level: lv, time: np.time || '20:00', updatedAt: Date.now()
