@@ -5,6 +5,8 @@
 (function () {
   'use strict';
 
+  if (window.TikoCustomArt) return;
+
   var BLOCK = 'tikoCustomArtBlock';
   var DB = 'tikochi-art', STORE = 'img', KEY = 'custom';
   var MAX_IN = 4 * 1024 * 1024;
