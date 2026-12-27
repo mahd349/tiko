@@ -16,7 +16,7 @@
   };
   var SLOTS = [
     ['calm', 'آرام'], ['excited', 'هیجان‌زده'], ['worried', 'نگران'],
-    ['sleepy', 'خواب‌آلود'], ['proud', 'مفتخر'], ['flame', 'عمومی']
+    ['sleepy', 'خواب‌آلود'], ['proud', 'مفتخر'], ['frozen', 'یخ‌زده'], ['flame', 'عمومی']
   ];
   var MAX = 512 * 1024;
   var db = null, allowed = false, published = {};
