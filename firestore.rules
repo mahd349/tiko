@@ -74,6 +74,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /widgetArt/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
