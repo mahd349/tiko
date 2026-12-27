@@ -21,6 +21,7 @@
   var tickTimer = null, peekTimer = null, scrollTimer = null, refreshTimer = null;
   var lastDay = '', lastHour = -1, lastSig = '', lastBucket = '', bucketTurn = 0;
   var lastText = '', lastLayoutSig = '', dragging = null, suppressClick = false;
+  var watchdogAt = 0;
   var safe = { t: 0, r: 0, b: 0, l: 0 };
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -208,11 +209,26 @@
   }
   function obstacles() {
     var out = [];
-    ['.mobile-nav', '#mobileFab', '#fabMenu', '.wave-toggle-btn', '.anim-bg-toggle', '#installBanner', '.mobile-header'].forEach(function (sel) {
+    ['.mobile-nav', '#mobileFab', '#fabMenu', '.wave-toggle-btn', '.anim-bg-toggle', '#installBanner', '.mobile-header', '.toast.show'].forEach(function (sel) {
       var e = document.querySelector(sel);
       if (visible(e)) out.push(e.getBoundingClientRect());
     });
+    document.querySelectorAll('.sidebar-footer .nav-item, .sidebar-footer .user-section').forEach(function (e) {
+      if (visible(e)) out.push(e.getBoundingClientRect());
+    });
     return out;
+  }
+  function ensureVisible() {
+    if (!root || prefs.enabled === false || blocked) return;
+    var r = root.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var off = r.width < 8 || r.height < 8 || r.right < 6 || r.bottom < 6 || r.left > vw - 6 || r.top > vh - 6;
+    if (off) { prefs.pos = null; savePrefs(); lastLayoutSig = ''; relayout(true); return; }
+    var nav = document.querySelector('.mobile-nav');
+    if (nav && visible(nav)) {
+      var nr = nav.getBoundingClientRect();
+      if (r.bottom > nr.top - 4) { prefs.pos = null; savePrefs(); lastLayoutSig = ''; relayout(true); }
+    }
   }
   function overlap(a, list) {
     var t = 0;
@@ -619,6 +635,8 @@
     if (key !== lastDay) { lastDay = key; lastSig = ''; lastBucket = ''; refresh(); return; }
     if (h !== lastHour) { lastHour = h; refresh(); return; }
     if (isBlocked() !== blocked) refresh();
+    var now = Date.now();
+    if (now - watchdogAt > 2500) { watchdogAt = now; ensureVisible(); }
   }
   function startTick() { stopTick(); tickTimer = setInterval(tick, 60000); }
   function stopTick() { if (tickTimer) clearInterval(tickTimer); tickTimer = null; }
