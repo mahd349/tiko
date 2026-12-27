@@ -145,6 +145,7 @@
         '<input type="time" class="tiko-widget__time" data-w="remindTime" dir="ltr" aria-label="' + L('ساعت یادآوری', 'Reminder time') + '">' +
       '</div>' +
       '<button type="button" class="tiko-widget__btn tiko-widget__btn--link" data-wid="preview">' + L('یک اعلان نمونه ببین', 'Preview a notification') + '</button>' +
+      '<button type="button" class="tiko-widget__btn tiko-widget__btn--link" data-wid="calrem">' + L('یادآور بدون اینترنت', 'Offline reminder') + '</button>' +
       '<p class="tiko-widget__note" data-w="remindNote" hidden></p>' +
       '<div class="tiko-widget__row"><label><input type="checkbox" data-w="pushOn"><span>' + L('اعلان وقتی سایت بسته است', 'Notify when site is closed') + '</span></label></div>' +
       '<p class="tiko-widget__note" data-w="pushNote" hidden></p>' +
@@ -521,6 +522,7 @@
     if (id === 'close') { closePanel(); if (refs.bubble) refs.bubble.focus(); }
     else if (id === 'next') doNext();
     else if (id === 'today') { closePanel(); if (window.App && window.App.switchTab) window.App.switchTab('today'); }
+    else if (id === 'calrem') { closePanel(); window.dispatchEvent(new CustomEvent('tiko:calendar-reminder')); }
     else if (id === 'tools') { closePanel(); if (window.App && window.App.openToolsModal) window.App.openToolsModal(); }
     else if (id === 'snooze-1h') snooze(36e5);
     else if (id === 'snooze-day') snooze(untilMorning());
