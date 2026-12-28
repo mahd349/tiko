@@ -79,6 +79,24 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /syncSpaces/{spaceId} {
+      allow get: if spaceId.size() >= 20;
+      allow list: if false;
+      allow create, update: if spaceId.size() >= 20
+        && request.resource.data.ct is string
+        && request.resource.data.ct.size() < 900000;
+      allow delete: if false;
+    }
+
+    match /teamSpaces/{spaceId} {
+      allow get: if spaceId.size() >= 20;
+      allow list: if false;
+      allow create, update: if spaceId.size() >= 20
+        && request.resource.data.ct is string
+        && request.resource.data.ct.size() < 900000;
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
