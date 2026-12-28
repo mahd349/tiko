@@ -1,6 +1,6 @@
 /**
- * TikoChi Flame Widget v10
- * داده از Store؛ جای ثابت و قابل کشیدن؛ یادآور یکپارچه؛ پل سرویس‌ورکر.
+ * TikoChi Flame Widget v11
+ * پنل همیشه داخل کادر صفحه؛ جای ثابت و قابل کشیدن.
  */
 (function () {
   'use strict';
@@ -141,6 +141,7 @@
         '<button type="button" class="tiko-widget__btn tiko-widget__btn--primary" data-wid="next" data-w="nextBtn"></button>' +
       '</div>' +
       '<button type="button" class="tiko-widget__btn tiko-widget__btn--wide" data-wid="today">' + L('دیدن کارهای امروز', 'See today') + '</button>' +
+      '<button type="button" class="tiko-widget__btn tiko-widget__btn--wide" data-wid="desktop">' + L('ویجت روی لپ‌تاپ 💻', 'Desktop widget 💻') + '</button>' +
       '<div class="tiko-widget__row">' +
         '<label><input type="checkbox" data-w="remindOn"><span>' + L('یادآوری روزانه', 'Daily reminder') + '</span></label>' +
         '<input type="time" class="tiko-widget__time" data-w="remindTime" dir="ltr" aria-label="' + L('ساعت یادآوری', 'Reminder time') + '">' +
@@ -151,7 +152,7 @@
       '<div class="tiko-widget__row"><label><input type="checkbox" data-w="pushOn"><span>' + L('اعلان وقتی سایت بسته است', 'Notify when site is closed') + '</span></label></div>' +
       '<p class="tiko-widget__note" data-w="pushNote" hidden></p>' +
       '<div data-w="installRow" hidden>' +
-        '<button type="button" class="tiko-widget__btn tiko-widget__btn--wide" data-wid="install">' + L('نصب روی گوشی 📲', 'Install on phone 📲') + '</button>' +
+        '<button type="button" class="tiko-widget__btn tiko-widget__btn--wide" data-wid="install">' + L('افزودن به صفحهٔ اصلی 📲', 'Add to home screen 📲') + '</button>' +
         '<button type="button" class="tiko-widget__btn tiko-widget__btn--link" data-wid="install-later">' + L('بعداً', 'Later') + '</button>' +
       '</div>' +
       '<div class="tiko-widget__snooze" data-w="snoozeRow">' +
@@ -168,7 +169,6 @@
         '<div class="tiko-widget__row"><label><input type="checkbox" data-w="badge"><span>' + L('نشانِ تعداد روی آیکون', 'Badge on app icon') + '</span></label></div>' +
         '<button type="button" class="tiko-widget__btn tiko-widget__btn--wide" data-wid="tools">' + L('تنظیمات کامل', 'Full settings') + '</button>' +
         '<button type="button" class="tiko-widget__btn tiko-widget__btn--link" data-wid="hide">' + L('پنهان کردن ویجت', 'Hide widget') + '</button>' +
-        '<p class="tiko-widget__note">' + L('اطلاعاتت روی همین دستگاه می‌ماند.', 'Your data stays on this device.') + '</p>' +
       '</details>';
   }
 
@@ -218,18 +218,6 @@
     });
     return out;
   }
-  function ensureVisible() {
-    if (!root || prefs.enabled === false || blocked) return;
-    var r = root.getBoundingClientRect();
-    var vw = window.innerWidth, vh = window.innerHeight;
-    var off = r.width < 8 || r.height < 8 || r.right < 6 || r.bottom < 6 || r.left > vw - 6 || r.top > vh - 6;
-    if (off) { prefs.pos = null; savePrefs(); lastLayoutSig = ''; relayout(true); return; }
-    var nav = document.querySelector('.mobile-nav');
-    if (nav && visible(nav)) {
-      var nr = nav.getBoundingClientRect();
-      if (r.bottom > nr.top - 4) { prefs.pos = null; savePrefs(); lastLayoutSig = ''; relayout(true); }
-    }
-  }
   function overlap(a, list) {
     var t = 0;
     for (var i = 0; i < list.length; i++) {
@@ -271,25 +259,53 @@
     });
     return best;
   }
+
+  function placeFloating() {
+    if (!root) return;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var rx = parseFloat(root.style.left) || 0;
+    var ry = parseFloat(root.style.top) || 0;
+    var rw = root.offsetWidth || SIZE, rh = root.offsetHeight || SIZE;
+    var panel = root.querySelector('.tiko-widget__panel');
+    if (panel) {
+      var pw = Math.min(272, vw - 20);
+      panel.style.width = pw + 'px';
+      panel.style.maxWidth = pw + 'px';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+      var ph = Math.min(panel.offsetHeight || 320, vh - 20);
+      panel.style.maxHeight = ph + 'px';
+      var px = clamp(rx + rw / 2 - pw / 2, 10, Math.max(10, vw - pw - 10));
+      var py = ry - ph - 10;
+      if (py < 10) py = ry + rh + 10;
+      py = clamp(py, 10, Math.max(10, vh - ph - 10));
+      panel.style.left = Math.round(px - rx) + 'px';
+      panel.style.top = Math.round(py - ry) + 'px';
+      panel.style.transformOrigin = (py > ry ? 'top' : 'bottom') + ' center';
+    }
+    var peek = root.querySelector('.tiko-widget__peek');
+    if (peek) {
+      peek.style.right = 'auto';
+      peek.style.bottom = 'auto';
+      var kw = Math.min(peek.offsetWidth || 200, vw - 20);
+      peek.style.maxWidth = kw + 'px';
+      var kh = peek.offsetHeight || 44;
+      var kx = clamp(rx + rw / 2 - kw / 2, 10, Math.max(10, vw - kw - 10));
+      var ky = ry - kh - 10;
+      if (ky < 10) ky = ry + rh + 10;
+      ky = clamp(ky, 10, Math.max(10, vh - kh - 10));
+      peek.style.left = Math.round(kx - rx) + 'px';
+      peek.style.top = Math.round(ky - ry) + 'px';
+    }
+  }
+
   function applyPos(x, y) {
     var vw = window.innerWidth, vh = window.innerHeight;
     x = clamp(x, safe.l + 6, Math.max(safe.l + 6, vw - safe.r - SIZE - 6));
     y = clamp(y, safe.t + 6, Math.max(safe.t + 6, vh - safe.b - MINI_H - 6));
     root.style.left = Math.round(x) + 'px';
     root.style.top = Math.round(y) + 'px';
-    placePanel(x, y);
-  }
-  function placePanel(x, y) {
-    var vw = window.innerWidth, vh = window.innerHeight;
-    var pw = Math.min(272, vw - 24);
-    root.classList.toggle('is-side-left', x + SIZE / 2 < vw / 2);
-    var above = y - safe.t - GAP;
-    if (above >= 300) { root.classList.remove('is-below', 'is-side'); return; }
-    var below = vh - safe.b - (y + SIZE) - GAP;
-    if (below >= 300) { root.classList.add('is-below'); root.classList.remove('is-side'); return; }
-    root.classList.add('is-side'); root.classList.remove('is-below');
-    var panel = root.querySelector('.tiko-widget__panel');
-    if (panel) panel.style.maxWidth = pw + 'px';
+    placeFloating();
   }
   function savePos() {
     var vw = window.innerWidth, vh = window.innerHeight;
@@ -305,7 +321,7 @@
     var sig = [window.innerWidth, window.innerHeight, sb ? Math.round(sb.getBoundingClientRect().width) : 0,
       nav && visible(nav) ? Math.round(nav.getBoundingClientRect().height) : 0,
       fab && visible(fab) ? Math.round(fab.getBoundingClientRect().top) : 0].join('|');
-    if (!force && sig === lastLayoutSig) return;
+    if (!force && sig === lastLayoutSig) { placeFloating(); return; }
     lastLayoutSig = sig;
     measureSafe();
     var vw = window.innerWidth, vh = window.innerHeight;
@@ -314,6 +330,18 @@
     } else {
       var s = defaultSpot();
       applyPos(s.x, s.y);
+    }
+  }
+  function ensureVisible() {
+    if (!root || prefs.enabled === false || blocked) return;
+    var r = root.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var off = r.width < 8 || r.height < 8 || r.right < 6 || r.bottom < 6 || r.left > vw - 6 || r.top > vh - 6;
+    if (off) { prefs.pos = null; savePrefs(); lastLayoutSig = ''; relayout(true); return; }
+    var nav = document.querySelector('.mobile-nav');
+    if (nav && visible(nav)) {
+      var nr = nav.getBoundingClientRect();
+      if (r.bottom > nr.top - 4) { prefs.pos = null; savePrefs(); lastLayoutSig = ''; relayout(true); }
     }
   }
 
@@ -325,6 +353,7 @@
     hidePeek();
     if (refs.bubble) refs.bubble.setAttribute('aria-expanded', 'true');
     refresh();
+    placeFloating();
   }
   function closePanel() {
     if (!isOpen) return;
@@ -336,12 +365,14 @@
     if (!root || mini === on || isOpen) return;
     mini = on;
     root.classList.toggle('is-mini', on);
+    placeFloating();
   }
 
   function showPeek(text) {
     if (!refs.peek) return;
     refs.peek.textContent = text;
     root.classList.add('is-peek');
+    placeFloating();
     clearTimeout(peekTimer);
     peekTimer = setTimeout(hidePeek, 6500);
   }
@@ -407,7 +438,7 @@
       if (refs.char) refs.char.innerHTML = window.TikoFlame ? window.TikoFlame.render(d) : '<span style="font-size:30px">🔥</span>';
     }
     if (window.TikoCustomArt) window.TikoCustomArt.paint(refs.char);
-    
+
     var bucket = bucketOf(d);
     if (bucket !== lastBucket) { lastBucket = bucket; bucketTurn++; }
     var pool = poolFor(bucket, d);
@@ -442,6 +473,7 @@
     syncPushUI();
     syncPush(d);
     syncBadge(d);
+    if (isOpen) placeFloating();
   }
   function refreshSoon() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 180); }
 
@@ -466,8 +498,7 @@
     }
     if (refs.remindNote) { refs.remindNote.textContent = note; refs.remindNote.hidden = !note; }
   }
-
-    function syncPushUI() {
+  function syncPushUI() {
     var P = window.TikoPush;
     if (!refs.pushOn) return;
     if (!P) { refs.pushOn.checked = false; refs.pushOn.disabled = true; return; }
@@ -538,6 +569,11 @@
     if (id === 'close') { closePanel(); if (refs.bubble) refs.bubble.focus(); }
     else if (id === 'next') doNext();
     else if (id === 'today') { closePanel(); if (window.App && window.App.switchTab) window.App.switchTab('today'); }
+    else if (id === 'desktop') {
+      closePanel();
+      if (window.TikoDesktop && window.TikoDesktop.openModal) window.TikoDesktop.openModal();
+      else if (window.App && window.App.openToolsModal) window.App.openToolsModal();
+    }
     else if (id === 'calrem') { closePanel(); window.dispatchEvent(new CustomEvent('tiko:calendar-reminder')); }
     else if (id === 'tools') { closePanel(); if (window.App && window.App.openToolsModal) window.App.openToolsModal(); }
     else if (id === 'snooze-1h') snooze(36e5);
@@ -625,7 +661,7 @@
     dragging = null;
     root.classList.remove('is-dragging');
     try { refs.bubble.releasePointerCapture(e.pointerId); } catch (err) {}
-    if (moved) { suppressClick = true; savePos(); lastLayoutSig = ''; }
+    if (moved) { suppressClick = true; savePos(); lastLayoutSig = ''; placeFloating(); }
   }
 
   function tick() {
@@ -703,6 +739,7 @@
       }
       lastBucket = '';
       refresh();
+      placeFloating();
     });
     window.addEventListener('appinstalled', function () { refresh(); });
     window.addEventListener('beforeinstallprompt', function () { setTimeout(refresh, 50); });
