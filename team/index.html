@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>تیکوچی تیم — تکلیف، پیگیری و گفتگو</title>
+<meta name="description" content="فضای پروژهٔ تیکوچی: تکلیف بده، پیشرفت را ببین، تخلف‌های سرعتی را تشخیص بده و داخل همان پروژه گفتگو کن.">
+<meta name="theme-color" content="#05070f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230EA5A0'/%3E%3Cpath d='M20 33l8 8 16-18' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/team/team.css">
+</head>
+<body>
+
+<div class="bg" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="mesh"></span><span class="grain"></span></div>
+
+<header class="nav">
+  <a class="brand" href="/team/">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="bt"><strong id="spaceName">کلاس ریاضی ۹۰۲</strong><small id="spaceKind">فضای پروژه</small></span>
+  </a>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-v="dash">داشبورد</button>
+    <button class="tab" data-v="tasks">تکلیف‌ها <span class="cnt" id="tabTaskCnt"></span></button>
+    <button class="tab" data-v="people">اعضا</button>
+    <button class="tab" data-v="chat">گفتگو <span class="cnt" id="tabChatCnt"></span></button>
+    <button class="tab" data-v="link">اتصال</button>
+  </nav>
+  <div class="right">
+    <div class="rolebox" id="rolebox">
+      <button class="role active" data-role="owner">معلم / مدیر</button>
+      <button class="role" data-role="member">دانش‌آموز / عضو</button>
+    </div>
+    <select id="whoAmI" class="sel who" aria-label="کاربر جاری"></select>
+    <a class="btn ghost sm" href="/">تیکوچی من</a>
+  </div>
+</header>
+
+<div class="ribbon" id="ribbon" hidden>
+  <span class="rb-dot"></span>
+  <span id="ribbonText"></span>
+  <button class="rb-x" id="ribbonX" aria-label="بستن">✕</button>
+</div>
+
+<main class="main">
+  <section class="view active" id="v-dash">
+    <div class="stats" id="stats"></div>
+    <div class="cols">
+      <article class="card">
+        <div class="ch"><h2>پیشرفت اعضا</h2><span class="hint" id="progHint"></span></div>
+        <div class="bars" id="memberBars"></div>
+      </article>
+      <article class="card">
+        <div class="ch"><h2>سختی تکلیف‌ها</h2><span class="hint">۱ آسان تا ۵ خیلی سخت</span></div>
+        <div class="bars" id="diffBars"></div>
+      </article>
+    </div>
+    <article class="card alertcard">
+      <div class="ch">
+        <h2>هشدارهای سرعتی</h2>
+        <div class="chright">
+          <label class="mini"><input type="checkbox" id="showResolved"> نمایش بررسی‌شده‌ها</label>
+          <span class="hint" id="flagHint"></span>
+        </div>
+      </div>
+      <div id="flags"></div>
+    </article>
+    <article class="card">
+      <div class="ch"><h2>فعالیت ۷ روز اخیر</h2><span class="hint">تعداد آیتم انجام‌شده</span></div>
+      <div class="bars wide" id="weekBars"></div>
+    </article>
+  </section>
+
+  <section class="view" id="v-tasks">
+    <div class="toolbar">
+      <input id="q" class="inp search" type="search" placeholder="جستجو در عنوان یا توضیح…">
+      <select id="fDiff" class="sel"><option value="all">همهٔ سختی‌ها</option><option value="4">سخت و خیلی سخت</option><option value="5">فقط خیلی سخت</option><option value="1">آسان</option></select>
+      <select id="fState" class="sel"><option value="all">همه</option><option value="open">باز</option><option value="done">انجام‌شده</option><option value="late">عقب‌افتاده</option></select>
+      <select id="sortBy" class="sel"><option value="due">نزدیک‌ترین مهلت</option><option value="diff">سخت‌ترین</option><option value="new">تازه‌ترین</option><option value="prog">کمترین پیشرفت</option></select>
+      <button class="btn primary sm" id="newTask">+ تکلیف تازه</button>
+    </div>
+    <div class="bulk" id="bulk" hidden>
+      <span id="bulkCount"></span>
+      <button class="btn ghost sm" id="bulkDone">علامت انجام</button>
+      <button class="btn danger sm" id="bulkDel">حذف</button>
+      <button class="btn ghost sm" id="bulkClear">لغو انتخاب</button>
+    </div>
+    <div class="savedviews" id="savedViews"></div>
+    <div class="list" id="taskList"></div>
+  </section>
+
+  <section class="view" id="v-people">
+    <div class="toolbar">
+      <input id="pq" class="inp search" type="search" placeholder="جستجوی عضو…">
+      <button class="btn primary sm" id="newMember">+ عضو تازه</button>
+    </div>
+    <div class="people" id="peopleList"></div>
+  </section>
+
+  <section class="view" id="v-chat">
+    <div class="chatwrap">
+      <aside class="channels" id="channels"></aside>
+      <div class="chat">
+        <div class="chathead"><strong id="chatTitle">گفتگوی عمومی</strong><span class="hint" id="chatHint"></span></div>
+        <div class="msgs" id="msgs"></div>
+        <form class="composer" id="composer">
+          <input id="msgInput" class="inp" maxlength="600" placeholder="پیامت را بنویس…" autocomplete="off">
+          <button class="btn primary" type="submit">ارسال</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-link">
+    <div class="cols">
+      <article class="card">
+        <div class="ch"><h2>اتصال رمزنگاری‌شده</h2><span class="pill" id="linkPill">محلی</span></div>
+        <p class="lead">این فضا می‌تواند بین گوشی و لپ‌تاپ زنده بماند. همه‌چیز پیش از خروج از دستگاه رمز می‌شود؛ سرور فقط متن رمز شده را نگه می‌دارد.</p>
+        <div class="linkrow" id="linkRow" hidden><code id="linkText"></code><button class="btn ghost sm" id="copyLink">کپی</button></div>
+        <div class="row">
+          <button class="btn primary" id="connectBtn">روشن کردن اتصال زنده</button>
+          <button class="btn ghost" id="disconnectBtn" hidden>قطع اتصال</button>
+        </div>
+        <div class="joinrow">
+          <input id="joinInput" class="inp" placeholder="لینک فضای دیگری را اینجا بچسبان…">
+          <button class="btn ghost" id="joinBtn">پیوستن</button>
+        </div>
+        <p class="hint" id="linkNote">بدون اتصال هم همه‌چیز روی همین دستگاه کار می‌کند.</p>
+      </article>
+      <article class="card">
+        <div class="ch"><h2>فضا</h2></div>
+        <label class="fld"><span>نام فضا</span><input id="spaceInput" class="inp" maxlength="40"></label>
+        <label class="fld"><span>نوع</span><select id="kindInput" class="sel"><option value="class">کلاس و مدرسه</option><option value="company">شرکت و تیم کاری</option></select></label>
+        <div class="row"><button class="btn ghost sm" id="exportBtn">خروجی JSON</button><button class="btn danger sm" id="resetBtn">بازنشانی نمونه</button></div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<aside class="rail" id="rail" aria-label="تنظیم زندهٔ تشخیص">
+  <div class="railhead"><h3>تشخیص زنده</h3><span class="dot"></span></div>
+  <div class="ctl"><label for="rWindow">بازهٔ زمانی <output id="oWindow">۳۰ دقیقه</output></label><input type="range" id="rWindow" min="5" max="180" step="5" value="30"></div>
+  <div class="ctl"><label for="rBurst">آستانهٔ تعداد <output id="oBurst">۲۰</output></label><input type="range" id="rBurst" min="3" max="60" step="1" value="20"></div>
+  <div class="ctl"><label for="rRatio">نسبت سرعت مشکوک <output id="oRatio">۶×</output></label><input type="range" id="rRatio" min="2" max="20" step="1" value="6"></div>
+  <div class="ctl"><label for="rHard">حداقل سختی <output id="oHard">۴</output></label><input type="range" id="rHard" min="1" max="5" step="1" value="4"></div>
+  <div class="ctl"><label for="rGrace">مهلت ارفاق <output id="oGrace">۲ دقیقه</output></label><input type="range" id="rGrace" min="0" max="15" step="1" value="2"></div>
+  <div class="ctl"><label for="rScope">محدودهٔ بررسی</label><select id="rScope" class="sel"><option value="all">همهٔ اعضا</option></select></div>
+  <div class="ctl"><label for="rDensity">تراکم نمایش</label><select id="rDensity" class="sel"><option value="cozy">راحت</option><option value="compact">فشرده</option></select></div>
+  <div class="switches">
+    <label class="sw"><input type="checkbox" id="rBurstOn" checked><span>تشخیص رگباری</span></label>
+    <label class="sw"><input type="checkbox" id="rSpeedOn" checked><span>تشخیص سرعتی</span></label>
+    <label class="sw"><input type="checkbox" id="rAuto" checked><span>هشدار خودکار</span></label>
+  </div>
+  <div class="railbtns">
+    <button class="btn ghost sm" id="rReset">بازنشانی</button>
+    <button class="btn ghost sm" id="rRandom">نمونهٔ تصادفی</button>
+    <button class="btn primary sm" id="rExport">خروجی هشدارها</button>
+  </div>
+  <p class="railnote">هر تغییر بلافاصله روی هشدارها اعمال می‌شود.</p>
+</aside>
+
+<div class="drawer" id="drawer" hidden><div class="scrim" data-close="1"></div><div class="panel"><button class="x" data-close="1" aria-label="بستن">✕</button><div id="drawerBody"></div></div></div>
+<div class="modal" id="modal" hidden><div class="scrim" data-close="1"></div><div class="box"><button class="x" data-close="1" aria-label="بستن">✕</button><div id="modalBody"></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="undo" id="undo" hidden><span id="undoText"></span><button class="btn ghost sm" id="undoBtn">بازگردان</button></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="/assets/js/core/vault.js"></script>
+<script src="/team/team.js"></script>
+</body>
+</html>
