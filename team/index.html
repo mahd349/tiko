@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>تیکوچی تیم — تکلیف، پیگیری و گفتگو</title>
-<meta name="description" content="فضای پروژهٔ تیکوچی: تکلیف بده، پیشرفت را ببین، تخلف‌های سرعتی را تشخیص بده و داخل همان پروژه گفتگو کن.">
+<title>تیکوچی تیم — سرپرست و هم‌تیمی‌ها</title>
+<meta name="description" content="فضای تیم تیکوچی: سرپرست تکلیف می‌دهد، هم‌تیمی‌ها انجام می‌دهند، همه‌چیز زنده و رمزنگاری‌شده همگام می‌شود.">
 <meta name="theme-color" content="#05070f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230EA5A0'/%3E%3Cpath d='M20 33l8 8 16-18' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,21 +18,18 @@
 <header class="nav">
   <a class="brand" href="/team/">
     <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-    <span class="bt"><strong id="spaceName">کلاس ریاضی ۹۰۲</strong><small id="spaceKind">فضای پروژه</small></span>
+    <span class="bt"><strong id="spaceName">فضای تیم</strong><small id="spaceKind">تیم</small></span>
   </a>
   <nav class="tabs" id="tabs">
     <button class="tab active" data-v="dash">داشبورد</button>
     <button class="tab" data-v="tasks">تکلیف‌ها <span class="cnt" id="tabTaskCnt"></span></button>
-    <button class="tab" data-v="people">اعضا</button>
-    <button class="tab" data-v="chat">گفتگو <span class="cnt" id="tabChatCnt"></span></button>
-    <button class="tab" data-v="link">اتصال</button>
+    <button class="tab" data-v="people">هم‌تیمی‌ها <span class="cnt" id="tabPeopleCnt"></span></button>
+    <button class="tab" data-v="chat">گفتگو</button>
+    <button class="tab" data-v="link">فضا</button>
   </nav>
   <div class="right">
-    <div class="rolebox" id="rolebox">
-      <button class="role active" data-role="owner">معلم / مدیر</button>
-      <button class="role" data-role="member">دانش‌آموز / عضو</button>
-    </div>
-    <select id="whoAmI" class="sel who" aria-label="کاربر جاری"></select>
+    <span class="mepill" id="mePill">—</span>
+    <button class="btn ghost sm" id="renameBtn">نام من</button>
     <a class="btn ghost sm" href="/">تیکوچی من</a>
   </div>
 </header>
@@ -40,6 +37,7 @@
 <div class="ribbon" id="ribbon" hidden>
   <span class="rb-dot"></span>
   <span id="ribbonText"></span>
+  <button class="btn ghost sm" id="ribbonAct" hidden></button>
   <button class="rb-x" id="ribbonX" aria-label="بستن">✕</button>
 </div>
 
@@ -48,7 +46,7 @@
     <div class="stats" id="stats"></div>
     <div class="cols">
       <article class="card">
-        <div class="ch"><h2>پیشرفت اعضا</h2><span class="hint" id="progHint"></span></div>
+        <div class="ch"><h2>پیشرفت هم‌تیمی‌ها</h2><span class="hint" id="progHint"></span></div>
         <div class="bars" id="memberBars"></div>
       </article>
       <article class="card">
@@ -77,7 +75,8 @@
       <input id="q" class="inp search" type="search" placeholder="جستجو در عنوان یا توضیح…">
       <select id="fDiff" class="sel"><option value="all">همهٔ سختی‌ها</option><option value="4">سخت و خیلی سخت</option><option value="5">فقط خیلی سخت</option><option value="1">آسان</option></select>
       <select id="fState" class="sel"><option value="all">همه</option><option value="open">باز</option><option value="done">انجام‌شده</option><option value="late">عقب‌افتاده</option></select>
-      <select id="sortBy" class="sel"><option value="due">نزدیک‌ترین مهلت</option><option value="diff">سخت‌ترین</option><option value="new">تازه‌ترین</option><option value="prog">کمترین پیشرفت</option></select>
+      <select id="fWho" class="sel"><option value="all">همهٔ هم‌تیمی‌ها</option></select>
+      <select id="sortBy" class="sel"><option value="due">نزدیک‌ترین مهلت</option><option value="diff">سخت‌ترین</option><option value="new">تازه‌ترین</option><option value="prog">کمترین پیشرفت</option><option value="order">ترتیب دستی</option></select>
       <button class="btn primary sm" id="newTask">+ تکلیف تازه</button>
     </div>
     <div class="bulk" id="bulk" hidden>
@@ -91,9 +90,21 @@
   </section>
 
   <section class="view" id="v-people">
+    <article class="card invite" id="inviteCard">
+      <div class="ch"><h2>دعوت هم‌تیمی</h2><span class="pill" id="invitePill">آفلاین</span></div>
+      <p class="lead">این لینک را برای هرکسی بفرست. با باز کردنش اسمش را می‌نویسد و همان لحظه به فهرست هم‌تیمی‌های تو اضافه می‌شود؛ بعد می‌توانی برایش تکلیف بگذاری.</p>
+      <div class="linkrow" id="inviteRow" hidden><code id="inviteText"></code><button class="btn ghost sm" id="inviteCopy">کپی لینک</button></div>
+      <div class="row">
+        <button class="btn primary" id="inviteMake">ساخت لینک دعوت</button>
+        <button class="btn ghost" id="inviteNew" hidden>لینک تازه (باطل کردن قبلی)</button>
+        <button class="btn ghost" id="inviteShare" hidden>ارسال با پیام‌رسان</button>
+      </div>
+      <p class="hint" id="inviteNote">تا وقتی لینک نساخته‌ای، این فضا فقط روی همین دستگاه است.</p>
+    </article>
     <div class="toolbar">
-      <input id="pq" class="inp search" type="search" placeholder="جستجوی عضو…">
-      <button class="btn primary sm" id="newMember">+ عضو تازه</button>
+      <input id="pq" class="inp search" type="search" placeholder="جستجوی هم‌تیمی…">
+      <select id="pFilter" class="sel"><option value="all">همه</option><option value="online">آنلاین</option><option value="idle">بی‌کار</option><option value="flag">دارای هشدار</option></select>
+      <button class="btn ghost sm" id="newMember">+ افزودن دستی</button>
     </div>
     <div class="people" id="peopleList"></div>
   </section>
@@ -102,7 +113,7 @@
     <div class="chatwrap">
       <aside class="channels" id="channels"></aside>
       <div class="chat">
-        <div class="chathead"><strong id="chatTitle">گفتگوی عمومی</strong><span class="hint" id="chatHint"></span></div>
+        <div class="chathead"><strong id="chatTitle">گفتگوی تیم</strong><span class="hint" id="chatHint"></span></div>
         <div class="msgs" id="msgs"></div>
         <form class="composer" id="composer">
           <input id="msgInput" class="inp" maxlength="600" placeholder="پیامت را بنویس…" autocomplete="off">
@@ -115,24 +126,24 @@
   <section class="view" id="v-link">
     <div class="cols">
       <article class="card">
-        <div class="ch"><h2>اتصال رمزنگاری‌شده</h2><span class="pill" id="linkPill">محلی</span></div>
-        <p class="lead">این فضا می‌تواند بین گوشی و لپ‌تاپ زنده بماند. همه‌چیز پیش از خروج از دستگاه رمز می‌شود؛ سرور فقط متن رمز شده را نگه می‌دارد.</p>
-        <div class="linkrow" id="linkRow" hidden><code id="linkText"></code><button class="btn ghost sm" id="copyLink">کپی</button></div>
+        <div class="ch"><h2>وضعیت فضا</h2><span class="pill" id="linkPill">محلی</span></div>
+        <p class="lead">همهٔ داده‌های این فضا پیش از خروج از دستگاه رمز می‌شوند؛ سرور فقط متن رمز شده را نگه می‌دارد و کلید داخل لینک می‌ماند.</p>
+        <div class="dgrid" id="spaceStats"></div>
         <div class="row">
-          <button class="btn primary" id="connectBtn">روشن کردن اتصال زنده</button>
+          <button class="btn primary" id="freshSpace">ساخت فضای واقعی تازه</button>
           <button class="btn ghost" id="disconnectBtn" hidden>قطع اتصال</button>
         </div>
-        <div class="joinrow">
-          <input id="joinInput" class="inp" placeholder="لینک فضای دیگری را اینجا بچسبان…">
-          <button class="btn ghost" id="joinBtn">پیوستن</button>
-        </div>
-        <p class="hint" id="linkNote">بدون اتصال هم همه‌چیز روی همین دستگاه کار می‌کند.</p>
+        <p class="hint">فضای واقعی خالی است و فقط تو در آن هستی؛ بعد با لینک دعوت بقیه را اضافه کن.</p>
       </article>
       <article class="card">
-        <div class="ch"><h2>فضا</h2></div>
+        <div class="ch"><h2>تنظیمات فضا</h2></div>
         <label class="fld"><span>نام فضا</span><input id="spaceInput" class="inp" maxlength="40"></label>
-        <label class="fld"><span>نوع</span><select id="kindInput" class="sel"><option value="class">کلاس و مدرسه</option><option value="company">شرکت و تیم کاری</option></select></label>
-        <div class="row"><button class="btn ghost sm" id="exportBtn">خروجی JSON</button><button class="btn danger sm" id="resetBtn">بازنشانی نمونه</button></div>
+        <label class="fld"><span>نوع</span><select id="kindInput" class="sel"><option value="team">تیم کاری</option><option value="class">کلاس و مدرسه</option><option value="company">شرکت</option></select></label>
+        <div class="joinrow">
+          <input id="joinInput" class="inp" placeholder="لینک دعوت یا لینک فضا را اینجا بچسبان…">
+          <button class="btn ghost" id="joinBtn">پیوستن</button>
+        </div>
+        <div class="row"><button class="btn ghost sm" id="exportBtn">خروجی JSON</button><button class="btn danger sm" id="resetBtn">بازگشت به نمونه</button></div>
       </article>
     </div>
   </section>
@@ -145,7 +156,7 @@
   <div class="ctl"><label for="rRatio">نسبت سرعت مشکوک <output id="oRatio">۶×</output></label><input type="range" id="rRatio" min="2" max="20" step="1" value="6"></div>
   <div class="ctl"><label for="rHard">حداقل سختی <output id="oHard">۴</output></label><input type="range" id="rHard" min="1" max="5" step="1" value="4"></div>
   <div class="ctl"><label for="rGrace">مهلت ارفاق <output id="oGrace">۲ دقیقه</output></label><input type="range" id="rGrace" min="0" max="15" step="1" value="2"></div>
-  <div class="ctl"><label for="rScope">محدودهٔ بررسی</label><select id="rScope" class="sel"><option value="all">همهٔ اعضا</option></select></div>
+  <div class="ctl"><label for="rScope">محدودهٔ بررسی</label><select id="rScope" class="sel"><option value="all">همهٔ هم‌تیمی‌ها</option></select></div>
   <div class="ctl"><label for="rDensity">تراکم نمایش</label><select id="rDensity" class="sel"><option value="cozy">راحت</option><option value="compact">فشرده</option></select></div>
   <div class="switches">
     <label class="sw"><input type="checkbox" id="rBurstOn" checked><span>تشخیص رگباری</span></label>
