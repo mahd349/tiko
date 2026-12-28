@@ -14,9 +14,13 @@
   function loadMap() { try { map = JSON.parse(localStorage.getItem(MAP) || '{}'); } catch (e) { map = {}; } }
   function saveMap() { try { localStorage.setItem(MAP, JSON.stringify(map)); } catch (e) {} }
   function myId() {
+    try {
+      var me = JSON.parse(localStorage.getItem('pd_team_me') || 'null');
+      if (me && me.id) return me.id;
+    } catch (e) {}
     var t = team(); if (!t) return null;
-    try { return localStorage.getItem('pd_team_me') || (t.members.filter(function (m) { return m.role === 'member'; })[0] || {}).id; }
-    catch (e) { return (t.members.filter(function (m) { return m.role === 'member'; })[0] || {}).id; }
+    var m = t.members.filter(function (x) { return x.role === 'member'; })[0];
+    return m ? m.id : null;
   }
   function keyOf(t) { return window.Calendar.keyOf(new Date(t)); }
 
@@ -90,7 +94,7 @@
       '<div class="next-step-inner">' +
         '<span class="next-step-label" style="color:var(--accent-3)">' + L('از طرف پروژه', 'From project') + '</span>' +
         '<span class="next-step-text" style="font-size:14px">' +
-          esc(L('این کارها مال خودت نیست؛ «' + t.name + '» برایت فرستاده. ' + open + ' مورد باز مانده.',
+          esc(L('این کارها مال خودت نیست؛ سرپرست «' + t.name + '» برایت فرستاده. ' + open + ' مورد باز مانده.',
                 'These came from “' + t.name + '”. ' + open + ' still open.')) + '</span>' +
         '<a class="btn btn-ghost btn-sm" href="/team/">' + L('باز کردن فضای پروژه', 'Open project space') + '</a>' +
       '</div>';
