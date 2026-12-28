@@ -1,6 +1,6 @@
 /* ================================================================
    TIKOCHI — ADMIN ART
-   انتشار تصویرهای ویجت: شخصیت آماده یا آپلود عکس دلخواه (بدون تغییر).
+   فقط پس از ساخته‌شدن پنل مدیر فعال می‌شود.
 ================================================================ */
 (function () {
   'use strict';
@@ -19,7 +19,7 @@
     ['sleepy', 'خواب‌آلود'], ['proud', 'مفتخر'], ['frozen', 'یخ‌زده'], ['flame', 'عمومی']
   ];
   var MAX = 512 * 1024;
-  var db = null, allowed = false, published = {};
+  var db = null, allowed = false, published = {}, mounted = false, bound = false;
 
   function el(id) { return document.getElementById(id); }
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
@@ -31,7 +31,6 @@
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.className = 'toast ' + (k || ''); }, 3200);
   }
   function slotName(k) { for (var i = 0; i < SLOTS.length; i++) if (SLOTS[i][0] === k) return SLOTS[i][1]; return k; }
-
   function bufToB64(buf) {
     var b = new Uint8Array(buf), s = '', step = 0x8000;
     for (var i = 0; i < b.length; i += step) s += String.fromCharCode.apply(null, b.subarray(i, i + step));
@@ -56,6 +55,8 @@
       '<path d="M38 44 L45 45.5" stroke="#fff" stroke-width="1.4" stroke-linecap="round" fill="none"/>' +
       '<path d="M58 44 L51 45.5" stroke="#fff" stroke-width="1.4" stroke-linecap="round" fill="none"/>';
     if (mood === 'excited') return '<path d="M37 48.5 L46 44.5 L45 50.5 L38.5 51.5 Z" ' + w + '/><path d="M59 48.5 L50 44.5 L51 50.5 L57.5 51.5 Z" ' + w + '/>';
+    if (mood === 'frozen') return '<path d="M38 50 L46 48.5 L45.5 51 L38.5 51.5 Z" ' + w + '/><path d="M58 50 L50 48.5 L50.5 51 L57.5 51.5 Z" ' + w + '/>' +
+      '<g stroke="#7EE3FF" stroke-width="1.2" stroke-linecap="round" fill="none"><path d="M70 24 v8 M66 28 h8 M67 25 l6 6 M73 25 l-6 6"/></g>';
     return '<path d="M37 49 L46 45.5 L45 50.5 L38.5 51.5 Z" ' + w + '/><path d="M59 49 L50 45.5 L51 50.5 L57.5 51.5 Z" ' + w + '/>';
   }
   function svg(mood) {
@@ -110,20 +111,16 @@
       return db;
     } catch (e) { return null; }
   }
-
   function publish(slot, blob, name) {
     var d = store();
     if (!d) { toast('اتصال به دیتابیس برقرار نشد.', 'bad'); return Promise.resolve(false); }
     if (blob.size > MAX) { toast('حجم عکس باید کمتر از ۵۱۲ کیلوبایت باشد.', 'bad'); return Promise.resolve(false); }
     return blob.arrayBuffer().then(function (buf) {
-      var now = Date.now();
-      var meta = { updatedAt: now, size: blob.size };
+      var now = Date.now(), patch = { moods: {} };
+      patch.moods[slot] = { updatedAt: now, size: blob.size };
       return d.collection('widgetArt').doc(slot).set({
-        data: bufToB64(buf), mime: 'image/png', name: name || (slot + '.png'),
-        size: blob.size, updatedAt: now
+        data: bufToB64(buf), mime: 'image/png', name: name || (slot + '.png'), size: blob.size, updatedAt: now
       }).then(function () {
-        var patch = { moods: {} };
-        patch.moods[slot] = meta;
         return d.collection('widgetArt').doc('index').set(patch, { merge: true });
       }).then(function () {
         toast('تصویر «' + slotName(slot) + '» منتشر شد.', 'ok');
@@ -134,7 +131,6 @@
       return false;
     });
   }
-
   function remove(slot) {
     var d = store(); if (!d) return;
     if (!window.confirm('تصویر «' + slotName(slot) + '» حذف شود؟')) return;
@@ -145,72 +141,44 @@
       .then(function () { toast('حذف شد.', 'ok'); load(); })
       .catch(function () { toast('حذف ناموفق بود.', 'bad'); });
   }
-
   function load() {
     var d = store(); if (!d) return Promise.resolve();
     return d.collection('widgetArt').limit(20).get().then(function (snap) {
       published = {};
-      snap.forEach(function (doc) {
-        if (doc.id === 'index') return;
-        published[doc.id] = doc.data();
-      });
+      snap.forEach(function (doc) { if (doc.id !== 'index') published[doc.id] = doc.data(); });
       render();
-    }).catch(function () {
-      published = {};
-      render();
-    });
+    }).catch(function () { published = {}; render(); });
   }
 
   function render() {
     var root = el('artRoot');
     if (!root || !allowed) return;
     var built = SLOTS.map(function (s) {
-      return '<div class="art-card">' +
-        '<img alt="' + esc(s[1]) + '" src="' + svgURL(s[0]) + '">' +
+      return '<div class="art-card"><img alt="' + esc(s[1]) + '" src="' + svgURL(s[0]) + '">' +
         '<div class="art-name">' + esc(s[1]) + ' — ' + esc(s[0]) + '.png</div>' +
-        '<div class="art-actions">' +
-          '<button class="btn btn-primary btn-sm" data-pub="' + s[0] + '">انتشار</button>' +
-          '<button class="btn btn-ghost btn-sm" data-dl="' + s[0] + '">دانلود</button>' +
-        '</div></div>';
+        '<div class="art-actions"><button class="btn btn-primary btn-sm" data-pub="' + s[0] + '">انتشار</button>' +
+        '<button class="btn btn-ghost btn-sm" data-dl="' + s[0] + '">دانلود</button></div></div>';
     }).join('');
-
     var live = Object.keys(published).map(function (k) {
       var v = published[k] || {};
-      var src = 'data:' + (v.mime || 'image/png') + ';base64,' + (v.data || '');
-      return '<div class="art-card">' +
-        '<img alt="' + esc(k) + '" src="' + src + '">' +
+      return '<div class="art-card"><img alt="' + esc(k) + '" src="data:' + (v.mime || 'image/png') + ';base64,' + (v.data || '') + '">' +
         '<div class="art-name">' + esc(slotName(k)) + ' — ' + kb(v.size) + '</div>' +
-        '<div class="art-actions">' +
-          '<button class="btn btn-ghost btn-sm" data-save="' + esc(k) + '">دانلود</button>' +
-          '<button class="btn btn-ghost btn-sm" data-del="' + esc(k) + '">حذف</button>' +
-        '</div></div>';
+        '<div class="art-actions"><button class="btn btn-ghost btn-sm" data-save="' + esc(k) + '">دانلود</button>' +
+        '<button class="btn btn-ghost btn-sm" data-del="' + esc(k) + '">حذف</button></div></div>';
     }).join('');
-
     root.innerHTML =
-      '<article class="card">' +
-        '<div class="card-head"><h2>تصویرهای ویجت</h2>' +
-        '<button class="btn btn-ghost btn-sm" id="artRefresh">تازه‌سازی</button></div>' +
-        '<p class="hint">این تصویرها برای همهٔ ویجت‌های دسکتاپ فرستاده می‌شوند و برنامه خودش آن‌ها را می‌گیرد.</p>' +
-      '</article>' +
-      '<article class="card">' +
-        '<div class="card-head"><h2>آپلود عکس دلخواه</h2><span class="hint">فقط PNG، حداکثر ۵۱۲ کیلوبایت</span></div>' +
-        '<p class="hint">عکس دقیقاً همان‌طور که هست ذخیره می‌شود؛ هیچ تغییر اندازه یا فشرده‌سازی انجام نمی‌شود.</p>' +
-        '<div class="art-up">' +
-          '<select id="artSlot" class="input">' + SLOTS.map(function (s) {
-            return '<option value="' + s[0] + '">' + esc(s[1]) + ' (' + s[0] + ')</option>';
-          }).join('') + '</select>' +
-          '<input id="artFile" type="file" accept="image/png" class="input">' +
-          '<button id="artSend" class="btn btn-primary">انتشار عکس</button>' +
-        '</div>' +
-      '</article>' +
-      '<article class="card">' +
-        '<div class="card-head"><h2>شخصیت آمادهٔ تیکوچی</h2><span class="hint">با یک کلیک منتشر می‌شود</span></div>' +
-        '<div class="art-grid">' + built + '</div>' +
-      '</article>' +
-      '<article class="card">' +
-        '<div class="card-head"><h2>منتشرشده‌ها</h2><span class="hint">' + fa(Object.keys(published).length) + ' تصویر</span></div>' +
-        (live ? '<div class="art-grid">' + live + '</div>' : '<div class="empty">هنوز تصویری منتشر نشده.</div>') +
-      '</article>';
+      '<article class="card"><div class="card-head"><h2>تصویرهای ویجت</h2><button class="btn btn-ghost btn-sm" id="artRefresh">تازه‌سازی</button></div>' +
+      '<p class="hint">این تصویرها برای همهٔ ویجت‌های دسکتاپ فرستاده می‌شوند.</p></article>' +
+      '<article class="card"><div class="card-head"><h2>آپلود عکس دلخواه</h2><span class="hint">فقط PNG، حداکثر ۵۱۲ کیلوبایت</span></div>' +
+      '<p class="hint">عکس دقیقاً همان‌طور که هست ذخیره می‌شود.</p>' +
+      '<div class="art-up"><select id="artSlot" class="input">' + SLOTS.map(function (s) {
+        return '<option value="' + s[0] + '">' + esc(s[1]) + ' (' + s[0] + ')</option>';
+      }).join('') + '</select><input id="artFile" type="file" accept="image/png" class="input">' +
+      '<button id="artSend" class="btn btn-primary">انتشار عکس</button></div></article>' +
+      '<article class="card"><div class="card-head"><h2>شخصیت آمادهٔ تیکوچی</h2><span class="hint">با یک کلیک منتشر می‌شود</span></div>' +
+      '<div class="art-grid">' + built + '</div></article>' +
+      '<article class="card"><div class="card-head"><h2>منتشرشده‌ها</h2><span class="hint">' + fa(Object.keys(published).length) + ' تصویر</span></div>' +
+      (live ? '<div class="art-grid">' + live + '</div>' : '<div class="empty">هنوز تصویری منتشر نشده.</div>') + '</article>';
 
     el('artRefresh').addEventListener('click', function () { load(); });
     el('artSend').addEventListener('click', function () {
@@ -218,35 +186,40 @@
       var f = el('artFile').files && el('artFile').files[0];
       if (!f) { toast('اول یک فایل انتخاب کن.', 'bad'); return; }
       if (f.type !== 'image/png') { toast('فقط فایل PNG پذیرفته می‌شود.', 'bad'); return; }
-      this.disabled = true;
-      var btn = this;
-      publish(slot, f, f.name).then(function () { btn.disabled = false; el('artFile').value = ''; });
+      var btn = this; btn.disabled = true;
+      publish(slot, f, f.name).then(function () { btn.disabled = false; var i = el('artFile'); if (i) i.value = ''; });
     });
+    if (!bound) {
+      bound = true;
+      root.addEventListener('click', function (e) {
+        var pub = e.target.closest('[data-pub]');
+        if (pub) {
+          var key = pub.getAttribute('data-pub');
+          pub.disabled = true;
+          svgToPng(key).then(function (blob) { return publish(key, blob, key + '.png'); })
+            .catch(function () { toast('ساخت تصویر ناموفق بود.', 'bad'); })
+            .then(function () { var b = root.querySelector('[data-pub="' + key + '"]'); if (b) b.disabled = false; });
+          return;
+        }
+        var dl = e.target.closest('[data-dl]');
+        if (dl) { var k2 = dl.getAttribute('data-dl'); svgToPng(k2).then(function (b) { saveBlob(b, k2 + '.png'); }); return; }
+        var sv = e.target.closest('[data-save]');
+        if (sv) { var k3 = sv.getAttribute('data-save'), v = published[k3] || {}; saveBlob(b64ToBlob(v.data || '', v.mime), k3 + '.png'); return; }
+        var del = e.target.closest('[data-del]');
+        if (del) remove(del.getAttribute('data-del'));
+      });
+    }
+    mounted = true;
+  }
 
-    root.addEventListener('click', function (e) {
-      var pub = e.target.closest('[data-pub]');
-      if (pub) {
-        pub.disabled = true;
-        svgToPng(pub.getAttribute('data-pub')).then(function (blob) {
-          return publish(pub.getAttribute('data-pub'), blob, pub.getAttribute('data-pub') + '.png');
-        }).catch(function () { toast('ساخت تصویر ناموفق بود.', 'bad'); })
-          .then(function () { pub.disabled = false; });
-        return;
-      }
-      var dl = e.target.closest('[data-dl]');
-      if (dl) {
-        svgToPng(dl.getAttribute('data-dl')).then(function (b) { saveBlob(b, dl.getAttribute('data-dl') + '.png'); });
-        return;
-      }
-      var sv = e.target.closest('[data-save]');
-      if (sv) {
-        var k = sv.getAttribute('data-save'), v = published[k] || {};
-        saveBlob(b64ToBlob(v.data || '', v.mime), k + '.png');
-        return;
-      }
-      var del = e.target.closest('[data-del]');
-      if (del) remove(del.getAttribute('data-del'));
-    });
+  function tryMount() {
+    if (!allowed) return;
+    var root = el('artRoot');
+    if (!root) { mounted = false; return; }
+    if (mounted && root.querySelector('#artRefresh')) return;
+    mounted = false;
+    store();
+    load();
   }
 
   function boot() {
@@ -254,14 +227,15 @@
     try {
       if (!firebase.apps.length) firebase.initializeApp(CFG);
       firebase.auth().onAuthStateChanged(function (u) {
-        allowed = !!(u && u.email && ADMINS.indexOf(u.email.toLowerCase()) !== -1);
-        var root = el('artRoot');
-        if (!root) return;
-        if (!allowed) { root.innerHTML = '<div class="empty">فقط برای مدیر باز است.</div>'; return; }
-        store();
-        load();
+        allowed = !!(u && !u.isAnonymous && u.email && ADMINS.indexOf(u.email.toLowerCase()) !== -1);
+        if (!allowed) { mounted = false; return; }
+        tryMount();
       });
-    } catch (e) { setTimeout(boot, 1200); }
+    } catch (e) { setTimeout(boot, 1200); return; }
+    window.addEventListener('tiko:admin-ready', tryMount);
+    window.addEventListener('tiko:admin-art-open', tryMount);
+    window.addEventListener('tiko:admin-closed', function () { mounted = false; });
+    setInterval(tryMount, 1200);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
