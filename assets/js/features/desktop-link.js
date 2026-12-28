@@ -1,15 +1,16 @@
 /**
- * TikoChi Desktop Link v1
- * اتصال سایت به ویجت دسکتاپ: کد ابری + فایل محلی آفلاین.
+ * TikoChi Desktop Link v2
+ * یک مودال کوچک: دانلود برنامه + کد اتصال + حالت آفلاین.
  */
 (function () {
   'use strict';
 
-  var BLOCK = 'tikoDesktopBlock';
+  var ROW = 'tikoDesktopRow';
   var CODE_KEY = 'pd_desktop_code';
   var LAST_KEY = 'pd_desktop_last';
   var SIG_KEY = 'pd_desktop_sig';
   var DB = 'tikochi-desktop', STORE = 'handles';
+  var EXE = '/downloads/TikoWidget.exe';
 
   var CFG = {
     apiKey: 'AIzaSyCWvWs37fGaX1WvcFMB2vtuB74gQoL3Uq8',
@@ -105,7 +106,6 @@
       });
     }).catch(function () {});
   }
-
   function writeFile(s) {
     if (!handle) return Promise.resolve(false);
     return handle.getFileHandle('tiko-state.json', { create: true })
@@ -115,8 +115,7 @@
       .catch(function () { return false; });
   }
   function publishCloud(s) {
-    var c = code();
-    var db = fs();
+    var c = code(), db = fs();
     if (!c || !db) return Promise.resolve(false);
     return identity().then(function (u) {
       if (!u) return false;
@@ -129,9 +128,7 @@
   function push(force) {
     if (writing) return;
     if (!code() && !handle) return;
-    var s = state();
-    var sg = signature(s);
-    var now = Date.now();
+    var s = state(), sg = signature(s), now = Date.now();
     if (!force && sg === sig() && now - last() < 12 * 3600 * 1000) return;
     if (!force && now - last() < 10 * 60 * 1000) return;
     writing = true;
@@ -142,7 +139,7 @@
 
   function pickFolder() {
     if (!window.showDirectoryPicker) {
-      toast(L('این مرورگر نوشتن فایل محلی را پشتیبانی نمی‌کند؛ از کد اتصال استفاده کن.', 'This browser cannot write local files; use the pairing code.'), 'info', { duration: 6000 });
+      toast(L('این مرورگر فایل محلی نمی‌نویسد؛ از کد اتصال استفاده کن.', 'This browser cannot write local files; use the code.'), 'info', { duration: 5000 });
       return;
     }
     window.showDirectoryPicker({ mode: 'readwrite' }).then(function (h) {
@@ -150,16 +147,14 @@
       return saveHandle(h);
     }).then(function () {
       push(true);
-      toast(L('پوشه انتخاب شد؛ فایل وضعیت همان‌جا نوشته می‌شود.', 'Folder linked; state file will be written there.'), 'success', { duration: 5000 });
-      render();
+      toast(L('پوشه وصل شد.', 'Folder linked.'), 'success', { duration: 3000 });
+      openModal();
     }).catch(function () {});
   }
   function makeCode() {
-    var c = newCode();
-    setCode(c);
+    setCode(newCode());
     push(true);
-    render();
-    toast(L('کد اتصال ساخته شد؛ آن را در برنامهٔ دسکتاپ وارد کن.', 'Pairing code created; enter it in the desktop app.'), 'success', { duration: 6000 });
+    openModal();
   }
   function disconnect() {
     var c = code(), db = fs();
@@ -171,49 +166,50 @@
       });
     }
     job.then(function () {
-      setCode(''); handle = null; clearHandle(); render();
-      toast(L('اتصال قطع شد.', 'Disconnected.'), 'info', { duration: 3000 });
+      setCode(''); handle = null; clearHandle(); openModal();
+      toast(L('قطع شد.', 'Disconnected.'), 'info', { duration: 2500 });
     });
   }
 
-  function blockHTML() {
+  function modalHTML() {
     var c = code();
-    var fileOn = !!handle;
     return '' +
-      '<div class="modal-section-title">' + icon('phone', 16) + ' ' + L('ویجت روی دسکتاپ', 'Desktop widget') + '</div>' +
-      '<div class="modal-item" style="display:block">' +
-        '<p class="form-hint" style="margin:0 0 10px">' + L('برنامهٔ کوچک دسکتاپ را دانلود کن، بعد این کد را داخلش وارد کن تا همیشه وضعیت امروز را کنار صفحه ببینی.', 'Download the small desktop app, then enter this code inside it.') + '</p>' +
-          '<a class="btn btn-ghost btn-sm" href="/desktop/" style="margin-bottom:10px">' + L('صفحهٔ دانلود برنامهٔ دسکتاپ', 'Desktop app download page') + '</a>' +
-        (c
-          ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code id="twDeskCode" style="flex:1;min-width:0;direction:ltr;font-size:12px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);overflow-wrap:anywhere">' + esc(c) + '</code>' +
-            '<button class="btn btn-ghost btn-sm" id="twDeskCopy">' + L('کپی', 'Copy') + '</button></div>'
-          : '<button class="btn btn-primary btn-sm" id="twDeskMake">' + L('ساخت کد اتصال', 'Create pairing code') + '</button>') +
-      '</div>' +
-      '<div class="modal-item"><div class="item-left"><span>' + L('فایل محلی (آفلاین)', 'Local file (offline)') + '</span></div>' +
-        '<button class="btn btn-ghost btn-sm" id="twDeskFolder">' + (fileOn ? L('تغییر پوشه', 'Change folder') : L('انتخاب پوشه', 'Choose folder')) + '</button></div>' +
-      '<div class="modal-item"><div class="item-left"><span>' + L('وضعیت اتصال', 'Connection') + '</span></div>' +
-        '<span style="font-size:12px;font-weight:800;color:var(--text-3)">' +
-        (c || fileOn ? L('فعال ✓', 'Active ✓') : L('غیرفعال', 'Inactive')) + '</span></div>' +
-      ((c || fileOn)
-        ? '<div class="modal-item" style="display:block"><button class="btn btn-ghost btn-sm" id="twDeskOff">' + L('قطع اتصال', 'Disconnect') + '</button></div>'
-        : '');
+      '<a class="btn btn-primary" href="' + EXE + '" download style="width:100%;margin-bottom:12px">' +
+        icon('save', 16) + ' ' + L('دانلود برنامه (ویندوز)', 'Download for Windows') + '</a>' +
+      (c
+        ? '<div class="modal-item" style="display:block">' +
+            '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+              '<code style="flex:1;min-width:0;direction:ltr;font-size:12px;padding:9px 11px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);overflow-wrap:anywhere">' + esc(c) + '</code>' +
+              '<button class="btn btn-ghost btn-sm" id="tdCopy">' + L('کپی کد', 'Copy') + '</button>' +
+            '</div></div>'
+        : '<button class="btn btn-ghost" id="tdMake" style="width:100%;margin-bottom:12px">' + L('ساخت کد اتصال', 'Create pairing code') + '</button>') +
+      '<ol style="padding-inline-start:18px;list-style:decimal;display:grid;gap:6px;font-size:13px;color:var(--text-2);line-height:1.9;margin:0 0 12px">' +
+        '<li>' + L('فایل را دانلود کن و دوبار کلیک کن.', 'Download the file and double-click it.') + '</li>' +
+        '<li>' + L('کد بالا را کپی کن.', 'Copy the code above.') + '</li>' +
+        '<li>' + L('روی شعله راست‌کلیک → تنظیمات اتصال → کد را بچسبان → ذخیره.', 'Right-click the flame → settings → paste the code → save.') + '</li>' +
+      '</ol>' +
+      '<div class="modal-item"><div class="item-left"><span>' + L('حالت آفلاین', 'Offline mode') + '</span></div>' +
+        '<button class="btn btn-ghost btn-sm" id="tdFolder">' + (handle ? L('تغییر پوشه', 'Change folder') : L('انتخاب پوشه', 'Choose folder')) + '</button></div>' +
+      ((c || handle)
+        ? '<div class="modal-item" style="display:block"><button class="btn btn-ghost btn-sm" id="tdOff">' + L('قطع اتصال', 'Disconnect') + '</button></div>'
+        : '') +
+      '<p class="form-hint" style="margin:8px 0 0">' + L('ویندوز ممکن است هشدار بدهد: «اطلاعات بیشتر» → «اجرا».', 'Windows may warn: More info → Run.') + '</p>';
   }
-
-  function render() {
-    var box = document.getElementById(BLOCK);
-    if (!box) return;
-    box.innerHTML = blockHTML();
-    var mk = box.querySelector('#twDeskMake');
+  function openModal() {
+    if (!window.UI || !window.UI.modal) return;
+    var content = window.UI.modal.open(L('ویجت روی لپ‌تاپ', 'Desktop widget'), modalHTML());
+    if (!content) return;
+    var mk = content.querySelector('#tdMake');
     if (mk) mk.addEventListener('click', makeCode);
-    var cp = box.querySelector('#twDeskCopy');
+    var cp = content.querySelector('#tdCopy');
     if (cp) cp.addEventListener('click', function () {
       if (window.Utils && window.Utils.copyText) {
-        window.Utils.copyText(code()).then(function () { toast(L('کد کپی شد.', 'Code copied.'), 'success', { duration: 2000 }); });
+        window.Utils.copyText(code()).then(function () { toast(L('کپی شد.', 'Copied.'), 'success', { duration: 2000 }); });
       }
     });
-    var fo = box.querySelector('#twDeskFolder');
+    var fo = content.querySelector('#tdFolder');
     if (fo) fo.addEventListener('click', pickFolder);
-    var off = box.querySelector('#twDeskOff');
+    var off = content.querySelector('#tdOff');
     if (off) off.addEventListener('click', disconnect);
   }
 
@@ -221,11 +217,15 @@
     var content = document.getElementById('modalContent');
     if (!content || !window.TikoWidget) return;
     if (!document.getElementById('reminderToggle') && !document.getElementById('tikoWidgetSettingsBlock')) return;
-    if (content.querySelector('#' + BLOCK)) { render(); return; }
-    var box = document.createElement('div');
-    box.id = BLOCK;
-    content.appendChild(box);
-    render();
+    if (content.querySelector('#' + ROW)) return;
+    var row = document.createElement('div');
+    row.id = ROW;
+    row.innerHTML =
+      '<div class="modal-section-title">' + icon('phone', 16) + ' ' + L('ویجت روی لپ‌تاپ', 'Desktop widget') + '</div>' +
+      '<div class="modal-item"><div class="item-left"><span>' + L('شعله را روی دسکتاپ ببین', 'See the flame on your desktop') + '</span></div>' +
+      '<button class="btn btn-primary btn-sm" id="tdOpen">' + L('باز کردن', 'Open') + '</button></div>';
+    content.insertBefore(row, content.firstChild);
+    row.querySelector('#tdOpen').addEventListener('click', openModal);
   }
 
   function init() {
@@ -233,24 +233,22 @@
       if (!h) return;
       handle = h;
       if (h.queryPermission) {
-        h.queryPermission({ mode: 'readwrite' }).then(function (p) {
-          if (p === 'granted') push(true);
-        }).catch(function () {});
+        h.queryPermission({ mode: 'readwrite' }).then(function (p) { if (p === 'granted') push(true); }).catch(function () {});
       }
     });
     if (window.Store && window.Store.subscribe) window.Store.subscribe(function () { push(false); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) push(false); });
     var content = document.getElementById('modalContent');
     if (content && window.MutationObserver) {
-      new MutationObserver(function () { setTimeout(inject, 90); }).observe(content, { childList: true });
+      new MutationObserver(function () { setTimeout(inject, 80); }).observe(content, { childList: true });
     }
     document.addEventListener('click', function (e) {
-      if (e.target.closest && e.target.closest('[data-action="menu"]')) setTimeout(inject, 180);
+      if (e.target.closest && e.target.closest('[data-action="menu"]')) setTimeout(inject, 170);
     });
     setTimeout(function () { push(true); }, 6000);
   }
 
-  window.TikoDesktop = { push: push, state: state, code: code };
+  window.TikoDesktop = { push: push, state: state, code: code, openModal: openModal };
 
   if (window.Utils && window.Utils.onDomReady) window.Utils.onDomReady(init);
   else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
