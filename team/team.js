@@ -1,11 +1,12 @@
-/* TikoChi Team — سرپرست تکلیف می‌دهد، هم‌تیمی‌ها انجام می‌دهند، همه‌چیز زنده. */
+/* TikoChi Team — سرپرست تکلیف می‌دهد، هم‌تیمی‌ها انجام می‌دهند. */
 (function () {
   'use strict';
 
   var STORE = 'pd_team_state', LINKCFG = 'pd_team_link', MEKEY = 'pd_team_me', VIEWS = 'pd_team_views';
   var HUES = ['#0ea5a0', '#22d3ee', '#5b5bf0', '#8b5cf6', '#ffb020', '#ff3d7f', '#a3e635', '#38bdf8'];
   var S = null, ME = null, vault = null, undoStack = [], channel = 'general', applying = false;
-  var pushTimer = null, pendingJoin = null, firstSnap = false;
+  var pushTimer = null, pendingJoin = null, firstSnap = false, warned = false;
+
   var ui = {
     view: 'dash', q: '', pq: '', pFilter: 'all', diff: 'all', state: 'all', who: 'all', sort: 'due',
     sel: [], showResolved: false, density: 'cozy',
@@ -14,6 +15,7 @@
   };
 
   function el(id) { return document.getElementById(id); }
+  function ready() { return !!(S && S.members && ME); }
   function fa(n) { return String(n == null ? '' : n).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); }
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   function uid(p) { return (p || 'x') + Math.random().toString(36).slice(2, 9); }
@@ -29,7 +31,11 @@
     if (s < 86400) return fa(Math.floor(s / 3600)) + ' ساعت پیش';
     return fa(Math.floor(s / 86400)) + ' روز پیش';
   }
-  function toast(m, k) { var t = el('toast'); t.textContent = m; t.className = 'toast show ' + (k || ''); clearTimeout(toast._t); toast._t = setTimeout(function () { t.className = 'toast ' + (k || ''); }, 3200); }
+  function toast(m, k) {
+    var t = el('toast'); if (!t) return;
+    t.textContent = m; t.className = 'toast show ' + (k || '');
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.className = 'toast ' + (k || ''); }, 3600);
+  }
   function member(id) { return S.members.filter(function (m) { return m.id === id; })[0] || null; }
   function assignment(id) { return S.assignments.filter(function (a) { return a.id === id; })[0] || null; }
   function isSuper() { return !!ME && ME.role === 'super'; }
@@ -39,32 +45,31 @@
   function online(m) { return m.lastSeen && Date.now() - m.lastSeen < 180000; }
   function kindLabel(k) { return k === 'class' ? 'کلاس و مدرسه' : k === 'company' ? 'شرکت' : 'تیم کاری'; }
 
-  /* ---------- identity ---------- */
   function loadMe() { try { return JSON.parse(localStorage.getItem(MEKEY) || 'null'); } catch (e) { return null; } }
   function saveMe(m) { ME = m; try { localStorage.setItem(MEKEY, JSON.stringify(m)); } catch (e) {} }
   function linkCfg() { try { return JSON.parse(localStorage.getItem(LINKCFG) || 'null'); } catch (e) { return null; } }
   function setLink(c) { try { c ? localStorage.setItem(LINKCFG, JSON.stringify(c)) : localStorage.removeItem(LINKCFG); } catch (e) {} }
 
-  /* ---------- seed / persist ---------- */
+  /* ---------- data ---------- */
   function seedDemo(ownerId, ownerName) {
     var now = Date.now(), d = dayMs();
     var members = [
       { id: ownerId, name: ownerName, role: 'super', hue: 0, joined: now - 40 * d, lastSeen: now },
-      { id: 'm2', name: 'امیر رضایی', role: 'member', hue: 1, joined: now - 32 * d, lastSeen: now - 25 * 60000 },
-      { id: 'm3', name: 'نگار احمدی', role: 'member', hue: 2, joined: now - 30 * d, lastSeen: now - 3 * 3600000 },
-      { id: 'm4', name: 'پویا کریمی', role: 'member', hue: 3, joined: now - 28 * d, lastSeen: now - 40 * 60000 },
-      { id: 'm5', name: 'هستی نوری', role: 'member', hue: 4, joined: now - 21 * d, lastSeen: now - 2 * d },
-      { id: 'm6', name: 'مهدی شریفی', role: 'member', hue: 5, joined: now - 14 * d, lastSeen: now - 6 * 3600000 }
+      { id: 'm2', name: 'هم‌تیمی یک', role: 'member', hue: 1, joined: now - 32 * d, lastSeen: now - 25 * 60000 },
+      { id: 'm3', name: 'هم‌تیمی دو', role: 'member', hue: 2, joined: now - 30 * d, lastSeen: now - 3 * 3600000 },
+      { id: 'm4', name: 'هم‌تیمی سه', role: 'member', hue: 3, joined: now - 28 * d, lastSeen: now - 40 * 60000 },
+      { id: 'm5', name: 'هم‌تیمی چهار', role: 'member', hue: 4, joined: now - 21 * d, lastSeen: now - 2 * d },
+      { id: 'm6', name: 'هم‌تیمی پنج', role: 'member', hue: 5, joined: now - 14 * d, lastSeen: now - 6 * 3600000 }
     ];
     var A = [
-      ['حل تمرین‌های صفحهٔ ۴۲', 'تمرین‌های ۱ تا ۱۲ با راه‌حل کامل نوشته شود.', 3, 25, 12, 2],
-      ['تست فصل ۳ — مثلثات', 'بیست تست چهارگزینه‌ای با تحلیل گزینه‌های غلط.', 4, 40, 20, 1],
-      ['خلاصهٔ درس ۵', 'یک صفحه خلاصه با مثال شخصی.', 2, 15, 1, 4],
-      ['پروژهٔ آماری کوچک', 'جمع‌آوری دادهٔ واقعی و رسم نمودار.', 5, 90, 1, 6],
-      ['مرور واژگان Unit 4', 'سی واژه با جملهٔ نمونه.', 1, 10, 30, 3],
-      ['۲۰ مسئلهٔ سخت انتگرال', 'مسائل انتها فصل، بدون ماشین‌حساب.', 5, 60, 20, 2],
-      ['تمرین دیکته', 'پانزده واژهٔ درس قبل.', 1, 8, 15, -1],
-      ['آزمون آزمایشی', 'یک آزمون کامل زمان‌دار.', 4, 50, 1, 5]
+      ['گزارش هفتگی فروش', 'اعداد هفته را در جدول وارد کن و نمودار بساز.', 3, 25, 12, 2],
+      ['بازبینی ۲۰ قرارداد', 'هر قرارداد را با چک‌لیست بررسی و امضا کن.', 4, 40, 20, 1],
+      ['خلاصهٔ جلسهٔ دوشنبه', 'یک صفحه صورت‌جلسه با تصمیم‌ها.', 2, 15, 1, 4],
+      ['طراحی کمپین تبلیغاتی', 'پیشنهاد کامل با بودجه و زمان‌بندی.', 5, 90, 1, 6],
+      ['پاسخ به تیکت‌های پشتیبانی', 'سی تیکت باز را ببند.', 1, 10, 30, 3],
+      ['۲۰ تست سنگین نرم‌افزار', 'سناریوهای مرزی بدون ابزار خودکار.', 5, 60, 20, 2],
+      ['به‌روزرسانی مستندات', 'پانزده صفحهٔ قدیمی را اصلاح کن.', 1, 8, 15, -1],
+      ['بازبینی کد هم‌تیمی', 'یک pull request کامل را بررسی کن.', 4, 50, 1, 5]
     ];
     var assignments = A.map(function (r, i) {
       return { id: 'a' + (i + 1), title: r[0], note: r[1], diff: r[2], est: r[3], count: r[4],
@@ -81,36 +86,44 @@
     sub('a2', 'm4', 4, 20, now - 40 * 60000); sub('a6', 'm4', 6, 20, now - 32 * 60000);
     sub('a4', 'm3', 96, 1, now - 2 * d); sub('a8', 'm5', 52, 1, now - d);
     var msgs = [
-      { id: uid('c'), ch: 'general', by: ownerId, text: 'سلام؛ تکلیف مثلثات تا فردا شب مهلت دارد.', at: now - 5 * 3600000 },
-      { id: uid('c'), ch: 'general', by: 'm3', text: 'سؤال ۷ را می‌شود با راهنمایی حل کنیم؟', at: now - 4 * 3600000 },
-      { id: uid('c'), ch: 'general', by: ownerId, text: 'بله، از اتحاد نصف کمان شروع کن.', at: now - 3.6 * 3600000 },
-      { id: uid('c'), ch: 'general', by: 'm2', text: 'من صفحهٔ ۴۲ را تمام کردم.', at: now - 2 * 3600000 },
-      { id: uid('c'), ch: 'a6', by: 'm4', text: 'همهٔ بیست مسئله را حل کردم.', at: now - 30 * 60000 }
+      { id: uid('c'), ch: 'general', by: ownerId, text: 'سلام؛ گزارش هفتگی تا فردا شب مهلت دارد.', at: now - 5 * 3600000 },
+      { id: uid('c'), ch: 'general', by: 'm3', text: 'بر مورد هفتم راهنمایی می‌خواستم.', at: now - 4 * 3600000 },
+      { id: uid('c'), ch: 'general', by: ownerId, text: 'از چک‌لیست پیوست شروع کن.', at: now - 3.6 * 3600000 },
+      { id: uid('c'), ch: 'general', by: 'm2', text: 'گزارش هفته را فرستادم.', at: now - 2 * 3600000 },
+      { id: uid('c'), ch: 'a6', by: 'm4', text: 'همهٔ بیست تست را انجام دادم.', at: now - 30 * 60000 }
     ];
-    return { v: 2, demo: true, spaceId: 'demo', name: 'نمونهٔ تیم', kind: 'team', ownerId: ownerId,
+    return { v: 3, demo: true, spaceId: 'demo', name: 'نمونهٔ تیم', kind: 'team', ownerId: ownerId,
       members: members, assignments: assignments, subs: subs, msgs: msgs, resolved: [], invites: [], updatedAt: now };
   }
   function freshSpace(ownerId, ownerName) {
     var now = Date.now();
-    return { v: 2, demo: false, spaceId: '', name: 'تیم من', kind: 'team', ownerId: ownerId,
+    return { v: 3, demo: false, spaceId: '', name: 'تیم من', kind: 'team', ownerId: ownerId,
       members: [{ id: ownerId, name: ownerName, role: 'super', hue: 0, joined: now, lastSeen: now }],
       assignments: [], subs: [], msgs: [], resolved: [], invites: [], updatedAt: now };
   }
   function persist() {
+    if (!ready()) return;
     S.updatedAt = Date.now();
     try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {}
-    if (vault && !applying) { clearTimeout(pushTimer); pushTimer = setTimeout(function () { vault.push(S, {}); }, 500); }
+    if (vault && !applying) {
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(function () {
+        vault.push(S, {}).then(function (ok) {
+          if (!ok && !warned) { warned = true; toast('ذخیره روی سرور انجام نشد؛ فعلاً روی همین دستگاه نگه داشته شد.', 'bad'); }
+        });
+      }, 500);
+    }
   }
   function heartbeat() {
-    var m = member(meId());
-    if (!m) return;
-    m.lastSeen = Date.now();
-    persist();
+    if (!ready()) return;
+    var m = member(meId()); if (!m) return;
+    m.lastSeen = Date.now(); persist();
   }
 
-  /* ---------- anomaly engine ---------- */
+  /* ---------- anomalies ---------- */
   function subsOf(mid) { return S.subs.filter(function (s) { return s.done && (!mid || s.mid === mid); }); }
   function detect() {
+    if (!ready()) return [];
     var out = [], winMs = ui.win * 60000;
     teammates().filter(function (m) { return ui.scope === 'all' || m.id === ui.scope; }).forEach(function (m) {
       var mine = subsOf(m.id).slice().sort(function (a, b) { return a.at - b.at; });
@@ -158,6 +171,12 @@
     return targets.length ? done / targets.length : 0;
   }
   function mySub(aid) { return S.subs.filter(function (s) { return s.aid === aid && s.mid === meId(); })[0] || null; }
+  function openCountFor(mid) {
+    return S.assignments.filter(function (a) {
+      if (a.assignees.indexOf(mid) === -1) return false;
+      return !S.subs.some(function (s) { return s.aid === a.id && s.mid === mid && s.done; });
+    }).length;
+  }
   function visibleTasks() {
     var q = ui.q.trim().toLowerCase(), now = Date.now();
     var list = S.assignments.filter(function (a) {
@@ -205,6 +224,7 @@
     }).join('');
   }
   function barBlock(node, data) {
+    if (!node) return;
     if (!data.length) { node.innerHTML = '<div class="empty">داده‌ای نیست.</div>'; return; }
     var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1]));
     node.innerHTML = data.map(function (d, i) {
@@ -214,10 +234,10 @@
     }).join('');
   }
   function renderCharts() {
-    barBlock(el('memberBars'), teammates().map(function (m, i) {
+    barBlock(el('memberBars'), teammates().map(function (m) {
       var total = S.assignments.filter(function (a) { return a.assignees.indexOf(m.id) !== -1; }).length;
       var done = S.subs.filter(function (s) { return s.mid === m.id && s.done; }).length;
-      return { l: m.name.split(' ')[0], v: total ? Math.round(done / total * 100) : 0, c: hue(m.hue) };
+      return { l: m.name.slice(0, 12), v: total ? Math.round(done / total * 100) : 0, c: hue(m.hue) };
     }));
     el('progHint').textContent = 'درصد تکلیف انجام‌شده';
     barBlock(el('diffBars'), [1, 2, 3, 4, 5].map(function (d, i) {
@@ -268,7 +288,7 @@
     el('taskList').innerHTML = list.length ? list.map(function (a) {
       var p = isSuper() ? progressOf(a) : (mySub(a.id) && mySub(a.id).done ? 1 : 0);
       var late = a.due < now && p < 1, s = mySub(a.id);
-      var names = a.assignees.map(function (id) { var m = member(id); return m ? m.name.split(' ')[0] : '؟'; }).join('، ');
+      var names = a.assignees.map(function (id) { var m = member(id); return m ? m.name : '؟'; }).join('، ');
       return '<article class="task' + (ui.sel.indexOf(a.id) !== -1 ? ' sel' : '') + '" draggable="' + (isSuper() ? 'true' : 'false') + '" data-id="' + a.id + '">' +
         (isSuper() ? '<input type="checkbox" class="tpick" data-pick="' + a.id + '"' + (ui.sel.indexOf(a.id) !== -1 ? ' checked' : '') + '>' : '') +
         '<div class="tmain"><div class="ttitle">' + esc(a.title) +
@@ -283,20 +303,19 @@
         '<div class="tside"><button class="btn ghost sm" data-open="' + a.id + '">جزئیات</button>' +
         (!isSuper() ? '<button class="btn ' + (s && s.done ? 'ghost' : 'primary') + ' sm" data-toggle="' + a.id + '">' + (s && s.done ? 'لغو انجام' : 'انجام دادم') + '</button>' : '') +
         '</div></article>';
-    }).join('') : '<div class="empty">' + (isSuper() && !teammates().length ? 'اول از تب «هم‌تیمی‌ها» کسی را دعوت کن، بعد تکلیف بده.' : 'تکلیفی با این فیلترها نیست.') + '</div>';
+    }).join('') : '<div class="empty">' + (isSuper() && !teammates().length ? 'اول از تب «هم‌تیمی‌ها» کسی را اضافه یا دعوت کن، بعد تکلیف بده.' : 'تکلیفی با این فیلترها نیست.') + '</div>';
   }
   function renderPeople() {
     var q = ui.pq.trim().toLowerCase(), flags = detect();
     var list = teammates().filter(function (m) {
       if (q && m.name.toLowerCase().indexOf(q) === -1) return false;
-      var total = S.assignments.filter(function (a) { return a.assignees.indexOf(m.id) !== -1; }).length;
-      var done = S.subs.filter(function (s) { return s.mid === m.id && s.done; }).length;
       if (ui.pFilter === 'online' && !online(m)) return false;
-      if (ui.pFilter === 'idle' && total - done > 0 === false) return false;
+      if (ui.pFilter === 'idle' && openCountFor(m.id) === 0) return false;
       if (ui.pFilter === 'flag' && !flags.some(function (f) { return f.mid === m.id && S.resolved.indexOf(f.id) === -1; })) return false;
       return true;
     });
     el('tabPeopleCnt').textContent = fa(teammates().length);
+    el('newMember').hidden = !isSuper();
     el('peopleList').innerHTML = list.length ? list.map(function (m) {
       var mine = S.assignments.filter(function (a) { return a.assignees.indexOf(m.id) !== -1; });
       var done = S.subs.filter(function (s) { return s.mid === m.id && s.done; }).length;
@@ -313,8 +332,9 @@
         '<div class="row" style="margin-top:10px"><button class="btn ghost sm" data-open-member="' + m.id + '">پرونده</button>' +
         (isSuper() ? '<button class="btn primary sm" data-assign-to="' + m.id + '">تکلیف بده</button>' +
           '<button class="btn danger sm" data-del-member="' + m.id + '">حذف</button>' : '') + '</div></article>';
-    }).join('') : '<div class="empty">هنوز هم‌تیمی‌ای نداری؛ لینک دعوت را بفرست.</div>';
+    }).join('') : '<div class="empty">هنوز هم‌تیمی‌ای نداری؛ «افزودن دستی» یا لینک دعوت را استفاده کن.</div>';
   }
+  function inviteLink(c, inv) { return location.origin + '/team/#v=' + c.id + '.' + c.key + '&j=' + inv.token; }
   function renderInvite() {
     var c = linkCfg(), inv = (S.invites || []).filter(function (i) { return i.on; })[0];
     var live = !!c && !!inv;
@@ -327,12 +347,9 @@
     el('inviteMake').textContent = c ? 'ساخت لینک دعوت' : 'روشن کردن فضای زنده و ساخت لینک';
     if (live) el('inviteText').textContent = inviteLink(c, inv);
     el('inviteNote').textContent = live
-      ? 'هرکس این لینک را باز کند، اسمش را می‌نویسد و همان لحظه اینجا دیده می‌شود.'
-      : (c ? 'برای دعوت، یک لینک بساز.' : 'تا وقتی فضای زنده روشن نشود، این فضا فقط روی همین دستگاه است.');
+      ? 'هرکس این لینک را باز کند، نامش را می‌نویسد و همان لحظه اینجا دیده می‌شود.'
+      : 'بدون سرور هم می‌توانی با «افزودن دستی» هم‌تیمی بسازی و تکلیف بدهی؛ لینک دعوت فقط برای پیوستن خودِ افراد از دستگاه خودشان است.';
     el('inviteCard').hidden = !isSuper();
-  }
-  function inviteLink(c, inv) {
-    return location.origin + '/team/#v=' + c.id + '.' + c.key + '&j=' + inv.token;
   }
   function renderChat() {
     var chans = [{ id: 'general', name: 'گفتگوی تیم' }].concat(S.assignments.slice(0, 10).map(function (a) { return { id: a.id, name: a.title }; }));
@@ -392,10 +409,11 @@
     el('freshSpace').hidden = !isSuper();
   }
   function renderAll() {
+    if (!ready()) return;
     document.body.classList.toggle('compact', ui.density === 'compact');
     el('spaceName').textContent = S.name;
     el('spaceKind').textContent = kindLabel(S.kind) + (S.demo ? ' · نمونه' : '');
-    el('mePill').textContent = (ME ? ME.name : '—') + ' · ' + (isSuper() ? 'سرپرست' : 'هم‌تیمی');
+    el('mePill').textContent = ME.name + ' · ' + (isSuper() ? 'سرپرست' : 'هم‌تیمی');
     el('mePill').className = 'mepill' + (isSuper() ? ' super' : '');
     renderStats(); renderCharts(); renderFlags(); renderTasks(); renderPeople(); renderInvite(); renderChat(); renderSaved(); renderSpace();
     var sc = el('rScope'), cur = ui.scope;
@@ -404,11 +422,11 @@
     }).join('');
     sc.value = cur;
     var open = detect().filter(function (f) { return S.resolved.indexOf(f.id) === -1; }).length;
-    if (S.demo && isSuper()) showRibbon('این یک فضای نمونه است تا کارکرد را ببینی.', 'ساخت فضای واقعی', function () { goView('link'); });
-    else if (!linkCfg() && isSuper()) showRibbon('فضای تو هنوز آفلاین است؛ برای دعوت هم‌تیمی روشنش کن.', 'دعوت هم‌تیمی', function () { goView('people'); });
+    if (S.demo && isSuper()) showRibbon('این فضای نمونه است تا کارکرد را ببینی.', 'ساخت فضای واقعی', function () { goView('link'); });
+    else if (!linkCfg() && isSuper()) showRibbon('فضای تو آفلاین است؛ برای دعوت از دستگاه خودِ افراد روشنش کن.', 'دعوت هم‌تیمی', function () { goView('people'); });
     else if (isSuper() && ui.auto && open) showRibbon(fa(open) + ' هشدار سرعتی باز داری.', 'دیدن', function () { goView('dash'); });
     else if (!isSuper()) {
-      var left = S.assignments.filter(function (a) { return a.assignees.indexOf(meId()) !== -1 && !(mySub(a.id) && mySub(a.id).done); }).length;
+      var left = openCountFor(meId());
       if (left) showRibbon(fa(left) + ' تکلیف از طرف سرپرست باز داری.', 'دیدن تکلیف‌ها', function () { goView('tasks'); });
       else hideRibbon();
     } else hideRibbon();
@@ -527,7 +545,7 @@
   }
   function newTaskModal(preWho) {
     var tm = teammates();
-    if (!tm.length) { toast('اول یک هم‌تیمی دعوت کن.', 'bad'); goView('people'); return; }
+    if (!tm.length) { toast('اول یک هم‌تیمی اضافه یا دعوت کن.', 'bad'); goView('people'); return; }
     el('modalBody').innerHTML =
       '<div class="dtitle">تکلیف تازه</div><div class="dsub">برای هم‌تیمی‌ها ثبت می‌شود و در تیکوچی خودشان هم دیده می‌شود.</div>' +
       '<label class="fld"><span>عنوان</span><input class="inp" id="ntTitle" maxlength="80" placeholder="مثلاً گزارش هفتگی فروش"></label>' +
@@ -558,8 +576,8 @@
   }
   function newMemberModal() {
     el('modalBody').innerHTML =
-      '<div class="dtitle">افزودن دستی هم‌تیمی</div><div class="dsub">برای وقتی که می‌خواهی خودت اسم کسی را ثبت کنی؛ او بعداً با لینک دعوت وارد می‌شود.</div>' +
-      '<label class="fld"><span>نام</span><input class="inp" id="nmName" maxlength="40" placeholder="مثلاً رضا کاظمی"></label>' +
+      '<div class="dtitle">افزودن هم‌تیمی</div><div class="dsub">نام را بنویس؛ همین حالا می‌توانی برایش تکلیف بگذاری. بعداً با لینک دعوت از دستگاه خودش وارد می‌شود.</div>' +
+      '<label class="fld"><span>نام</span><input class="inp" id="nmName" maxlength="40" placeholder="نام هم‌تیمی"></label>' +
       '<div class="row"><button class="btn primary" id="nmSave">افزودن</button></div>';
     el('modal').hidden = false;
     el('nmSave').addEventListener('click', function () {
@@ -570,59 +588,68 @@
         S.members.push({ id: id, name: n.slice(0, 40), role: 'member', hue: S.members.length, joined: Date.now(), lastSeen: 0 });
         S.assignments.forEach(function (a) { if (a.due > Date.now()) a.assignees.push(id); });
       });
-      el('modal').hidden = true; toast('اضافه شد.', 'ok');
+      el('modal').hidden = true; toast('اضافه شد؛ حالا می‌توانی تکلیف بدهی.', 'ok');
     });
   }
   function nameModal(title, sub, val, cb) {
     el('modalBody').innerHTML =
       '<div class="dtitle">' + esc(title) + '</div><div class="dsub">' + esc(sub) + '</div>' +
-      '<label class="fld"><span>نام</span><input class="inp" id="nmInput" maxlength="40" value="' + esc(val || '') + '" placeholder="مثلاً مهدی مسلم"></label>' +
+      '<label class="fld"><span>نام نمایشی</span><input class="inp" id="nmInput" maxlength="40" value="' + esc(val || '') + '" placeholder="نام نمایشی"></label>' +
+      '<p class="hint">این نام فقط برای اعضای همین تیم دیده می‌شود؛ می‌توانی مستعار بنویسی.</p>' +
       '<div class="row"><button class="btn primary" id="nmOk">تأیید</button></div>';
     el('modal').hidden = false;
-    el('nmInput').focus();
+    var inp = el('nmInput');
+    if (inp) setTimeout(function () { inp.focus(); }, 30);
     function ok() {
       var v = el('nmInput').value.trim();
       if (v.length < 2) { toast('نام را بنویس.', 'bad'); return; }
       el('modal').hidden = true; cb(v.slice(0, 40));
     }
     el('nmOk').addEventListener('click', ok);
-    el('nmInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') ok(); });
+    if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') ok(); });
   }
 
-  /* ---------- vault / join ---------- */
+  /* ---------- vault ---------- */
   function connect(id, key, joinToken) {
-    if (!window.TikoVault || !window.TikoVault.supported()) { toast('رمزنگاری امن در این مرورگر نیست.', 'bad'); return; }
+    if (!window.TikoVault || !window.TikoVault.supported()) {
+      toast('رمزنگاری امن در این مرورگر نیست؛ فضا روی همین دستگاه کار می‌کند.', 'bad');
+      return;
+    }
     if (vault) vault.close();
-    firstSnap = false;
+    firstSnap = false; warned = false;
     pendingJoin = joinToken || null;
     setLink({ id: id, key: key });
     vault = window.TikoVault.open('teamSpaces', id, key, function (plain) {
       if (!plain || !plain.members) return;
       if (!firstSnap) {
         firstSnap = true;
-        if (pendingJoin) { doJoin(pendingJoin, plain); pendingJoin = null; return; }
+        if (pendingJoin) { var tok = pendingJoin; pendingJoin = null; doJoin(tok, plain); return; }
       }
       if ((plain.updatedAt || 0) >= (S.updatedAt || 0)) {
         applying = true; S = plain;
         try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {}
         applying = false;
-        if (!member(meId())) {
-          var mine = S.members.filter(function (m) { return m.id === (ME && ME.id); })[0];
-          if (!mine) { toast('دسترسی تو به این فضا برداشته شده.', 'bad'); }
-        }
         renderAll();
       }
     }, function (r) {
-      if (r === 'empty' && vault && !pendingJoin) { S.spaceId = id; vault.push(S, {}); }
-      if (r === 'empty' && pendingJoin) { toast('این لینک دعوت هنوز فضایی ندارد.', 'bad'); pendingJoin = null; }
+      if (r === 'empty') {
+        if (pendingJoin) { toast('این لینک دعوت هنوز روی سرور ثبت نشده؛ از سرپرست بخواه یک‌بار صفحه را باز کند.', 'bad'); pendingJoin = null; return; }
+        if (vault) { S.spaceId = id; vault.push(S, {}); }
+        return;
+      }
+      if (r === 'network' && !warned) { warned = true; toast('اتصال به سرور برقرار نشد؛ تغییرها روی همین دستگاه ذخیره می‌شوند.', 'bad'); }
+      if (r === 'decrypt') toast('کلید این لینک با داده‌های سرور نمی‌خواند.', 'bad');
     });
     if (!joinToken) { S.spaceId = id; S.demo = false; persist(); }
     renderAll();
   }
   function doJoin(token, plain) {
     var inv = (plain.invites || []).filter(function (i) { return i.token === token && i.on; })[0];
-    if (!inv) { toast('این دعوت باطل شده است.', 'bad'); applying = true; S = plain; applying = false; renderAll(); return; }
-    nameModal('پیوستن به تیم', 'نامت را بنویس تا سرپرست تو را ببیند.', '', function (name) {
+    if (!inv) {
+      toast('این دعوت باطل شده است.', 'bad');
+      applying = true; S = plain; applying = false; renderAll(); return;
+    }
+    nameModal('پیوستن به تیم', 'نام نمایشی‌ات را بنویس تا سرپرست تو را ببیند.', '', function (name) {
       var id = uid('m');
       plain.members.push({ id: id, name: name, role: 'member', hue: plain.members.length, joined: Date.now(), lastSeen: Date.now() });
       plain.updatedAt = Date.now();
@@ -639,6 +666,7 @@
   function makeInvite(rotate) {
     var c = linkCfg();
     if (!c) {
+      if (!window.TikoVault || !window.TikoVault.supported()) { toast('رمزنگاری امن در این مرورگر نیست.', 'bad'); return; }
       var id = window.TikoVault.randomId(18), key = window.TikoVault.randomId(32);
       S.invites = [{ token: window.TikoVault.randomId(8), on: true, at: Date.now() }];
       S.demo = false;
@@ -661,7 +689,7 @@
     });
     el('ribbonX').addEventListener('click', hideRibbon);
     el('renameBtn').addEventListener('click', function () {
-      nameModal('نام من', 'این نام برای بقیهٔ اعضای تیم دیده می‌شود.', ME ? ME.name : '', function (n) {
+      nameModal('نام نمایشی من', 'این نام برای بقیهٔ اعضای تیم دیده می‌شود؛ می‌توانی مستعار بنویسی.', ME ? ME.name : '', function (n) {
         var m = member(meId());
         withUndo('نام عوض شد.', function () { if (m) m.name = n; });
         saveMe(Object.assign({}, ME, { name: n }));
@@ -683,7 +711,8 @@
     el('inviteCopy').addEventListener('click', function () {
       var c = linkCfg(), inv = (S.invites || []).filter(function (i) { return i.on; })[0];
       if (!c || !inv) return;
-      navigator.clipboard.writeText(inviteLink(c, inv)).then(function () { toast('لینک دعوت کپی شد.', 'ok'); });
+      navigator.clipboard.writeText(inviteLink(c, inv)).then(function () { toast('لینک دعوت کپی شد.', 'ok'); })
+        .catch(function () { toast('کپی نشد؛ لینک را دستی انتخاب کن.', 'bad'); });
     });
     el('inviteShare').addEventListener('click', function () {
       var c = linkCfg(), inv = (S.invites || []).filter(function (i) { return i.on; })[0];
@@ -695,6 +724,7 @@
     });
 
     document.addEventListener('click', function (e) {
+      if (!ready()) return;
       var at = e.target.closest('[data-assign-to]');
       if (at) { el('drawer').hidden = true; newTaskModal(at.dataset.assignTo); return; }
       var o = e.target.closest('[data-open]'); if (o) { openTask(o.dataset.open); return; }
@@ -776,10 +806,12 @@
         var arr = S.assignments.slice().sort(function (a, b) { return a.order - b.order; });
         var from = arr.findIndex(function (a) { return a.id === dragId; });
         var to = arr.findIndex(function (a) { return a.id === t.dataset.id; });
-        var moved = arr.splice(from, 1)[0]; arr.splice(to, 0, moved);
-        arr.forEach(function (a, i) { a.order = i; });
-        ui.sort = 'order'; el('sortBy').value = 'order';
-        persist(); renderTasks(); toast('ترتیب عوض شد.');
+        if (from > -1 && to > -1) {
+          var moved = arr.splice(from, 1)[0]; arr.splice(to, 0, moved);
+          arr.forEach(function (a, i) { a.order = i; });
+          ui.sort = 'order'; el('sortBy').value = 'order';
+          persist(); renderTasks(); toast('ترتیب عوض شد.');
+        }
       }
       dragId = null;
       el('taskList').querySelectorAll('.task').forEach(function (x) { x.classList.remove('over', 'dragging'); });
@@ -799,7 +831,12 @@
 
     function rng(id, out, key, fmt) {
       var r = el(id), o = el(out);
-      function apply() { ui[key] = Number(r.value); o.textContent = fmt(ui[key]); renderStats(); renderFlags(); }
+      if (!r) return;
+      function apply() {
+        ui[key] = Number(r.value);
+        if (o) o.textContent = fmt(ui[key]);
+        if (ready()) { renderStats(); renderFlags(); }
+      }
       r.addEventListener('input', apply); apply();
     }
     rng('rWindow', 'oWindow', 'win', function (v) { return fa(v) + ' دقیقه'; });
@@ -807,7 +844,7 @@
     rng('rRatio', 'oRatio', 'ratio', function (v) { return fa(v) + '×'; });
     rng('rHard', 'oHard', 'hard', fa);
     rng('rGrace', 'oGrace', 'grace', function (v) { return fa(v) + ' دقیقه'; });
-    el('rScope').addEventListener('change', function () { ui.scope = this.value; renderFlags(); renderPeople(); });
+    el('rScope').addEventListener('change', function () { ui.scope = this.value; if (ready()) { renderFlags(); renderPeople(); } });
     el('rDensity').addEventListener('change', function () { ui.density = this.value; document.body.classList.toggle('compact', ui.density === 'compact'); });
     [['rBurstOn', 'burstOn'], ['rSpeedOn', 'speedOn'], ['rAuto', 'auto']].forEach(function (p) {
       el(p[0]).addEventListener('change', function () { ui[p[1]] = this.checked; renderAll(); });
@@ -842,17 +879,16 @@
     });
 
     el('freshSpace').addEventListener('click', function () {
-      if (!window.confirm('یک فضای خالی تازه ساخته شود؟ فضای فعلی روی همین دستگاه می‌ماند.')) return;
-      nameModal('فضای تازه', 'نام خودت را بنویس؛ تو سرپرست این فضا هستی.', ME ? ME.name : '', function (n) {
+      if (!window.confirm('یک فضای خالی تازه ساخته شود؟')) return;
+      nameModal('فضای تازه', 'نام نمایشی خودت را بنویس؛ تو سرپرست این فضا هستی.', ME ? ME.name : '', function (n) {
         var oid = uid('u');
         S = freshSpace(oid, n);
         saveMe({ id: oid, role: 'super', name: n, spaceId: '' });
         if (vault) vault.close();
         vault = null; setLink(null);
         persist();
-        var id = window.TikoVault.randomId(18), key = window.TikoVault.randomId(32);
         S.invites = [{ token: window.TikoVault.randomId(8), on: true, at: Date.now() }];
-        connect(id, key, null);
+        connect(window.TikoVault.randomId(18), window.TikoVault.randomId(32), null);
         persist(); renderAll(); goView('people');
         toast('فضای واقعی ساخته شد؛ لینک دعوت آماده است.', 'ok');
       });
@@ -880,7 +916,7 @@
       persist(); renderAll(); toast('فضای نمونه بازسازی شد.', 'ok');
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { el('drawer').hidden = true; el('modal').hidden = true; } });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { heartbeat(); renderAll(); } });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && ready()) { heartbeat(); renderAll(); } });
   }
   function dl(blob, name) {
     var a = document.createElement('a');
@@ -889,46 +925,62 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
   }
   function parseHash() {
-    var h = location.hash || '';
-    var m = /#v=([A-Za-z0-9_-]{16,})\.([A-Za-z0-9_-]{20,})(?:&j=([A-Za-z0-9_-]+))?/.exec(h);
+    var m = /#v=([A-Za-z0-9_-]{16,})\.([A-Za-z0-9_-]{20,})(?:&j=([A-Za-z0-9_-]+))?/.exec(location.hash || '');
     return m ? { id: m[1], key: m[2], join: m[3] || null } : null;
   }
 
   function boot() {
     ME = loadMe();
     try { S = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { S = null; }
-    if (!S || !S.members) S = null;
+    if (!S || !S.members || !S.assignments) S = null;
     try { ui.saved = JSON.parse(localStorage.getItem(VIEWS) || '[]'); } catch (e) {}
-    bind();
+
     var h = parseHash();
     if (h && h.join) {
       if (!S) S = freshSpace('tmp', 'میهمان');
+      if (!ME) saveMe({ id: 'tmp', role: 'member', name: 'میهمان', spaceId: '' });
+      bind();
       connect(h.id, h.key, h.join);
       try { history.replaceState(null, '', location.pathname); } catch (e) {}
       renderAll();
       return;
     }
-    if (!ME || !S) {
+
+    var firstTime = !ME || !S;
+    if (firstTime) {
       var oid = uid('u');
       S = seedDemo(oid, 'سرپرست');
       saveMe({ id: oid, role: 'super', name: 'سرپرست', spaceId: 'demo' });
-      persist();
-      nameModal('خوش آمدی', 'تو سرپرست این فضای نمونه هستی؛ نامت را بنویس.', '', function (n) {
+      try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {}
+    }
+    if (!member(meId())) {
+      var sup = S.members.filter(function (m) { return m.role === 'super'; })[0];
+      if (sup) saveMe({ id: sup.id, role: 'super', name: sup.name, spaceId: S.spaceId });
+      else {
+        var nid = uid('u');
+        S.members.push({ id: nid, name: ME ? ME.name : 'سرپرست', role: 'super', hue: 0, joined: Date.now(), lastSeen: Date.now() });
+        S.ownerId = nid;
+        saveMe({ id: nid, role: 'super', name: ME ? ME.name : 'سرپرست', spaceId: S.spaceId });
+      }
+    }
+
+    bind();
+
+    var c = linkCfg();
+    if (h) { connect(h.id, h.key, null); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+    else if (c && !S.demo) connect(c.id, c.key, null);
+
+    heartbeat();
+    renderAll();
+
+    if (firstTime) {
+      nameModal('خوش آمدی', 'تو سرپرست این فضای نمونه هستی. یک نام نمایشی بنویس؛ می‌توانی مستعار باشد.', '', function (n) {
         var m = member(meId()); if (m) m.name = n;
         saveMe(Object.assign({}, ME, { name: n }));
         persist(); renderAll();
       });
     }
-    if (!member(meId()) && S) {
-      var mine = S.members.filter(function (m) { return m.role === 'super'; })[0];
-      if (mine) saveMe({ id: mine.id, role: 'super', name: mine.name, spaceId: S.spaceId });
-    }
-    var c = linkCfg();
-    if (h) { connect(h.id, h.key, null); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
-    else if (c && S && !S.demo) connect(c.id, c.key, null);
-    heartbeat();
-    renderAll();
-    setInterval(function () { if (!document.hidden) { heartbeat(); renderStats(); renderFlags(); renderPeople(); } }, 60000);
+    setInterval(function () { if (!document.hidden && ready()) { heartbeat(); renderStats(); renderFlags(); renderPeople(); } }, 60000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
