@@ -225,6 +225,12 @@
       '<div class="modal-item"><div class="item-left"><span>' + L('شعله را روی دسکتاپ ببین', 'See the flame on your desktop') + '</span></div>' +
       '<button class="btn btn-primary btn-sm" id="tdOpen">' + L('باز کردن', 'Open') + '</button></div>';
     content.insertBefore(row, content.firstChild);
+    var teamRow = document.createElement('div');
+    teamRow.id = 'tikoTeamRow';
+    teamRow.innerHTML =
+      '<div class="modal-item"><div class="item-left"><span>' + L('فضای پروژه و تکلیف‌ها', 'Project space & assignments') + '</span></div>' +
+      '<a class="btn btn-ghost btn-sm" href="/team/">' + L('باز کردن', 'Open') + '</a></div>';
+    content.insertBefore(teamRow, row.nextSibling);
     row.querySelector('#tdOpen').addEventListener('click', openModal);
   }
 
