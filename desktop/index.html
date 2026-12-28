@@ -9,8 +9,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23713BFF'/%3E%3Cpath d='M32 14c8 9 13 15 13 22a13 13 0 0 1-26 0c0-7 5-13 13-22Z' fill='%23FF304D'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#060a14;--s1:#0e1428;--s2:#151d38;--line:rgba(150,166,200,.18);--line2:rgba(150,166,200,.34);
---tx:#f2f5ff;--tx2:#a9b6d4;--tx3:#6f7d9c;--flame:#ff304d;--ember:#ff6038;--blue:#168bff;--cyan:#34d5ff;--violet:#713bff;--ok:#22c55e}
+:root{--bg:#060a14;--s1:#0e1428;--s2:#151d38;--line:rgba(150,166,200,.18);
+--tx:#f2f5ff;--tx2:#a9b6d4;--tx3:#6f7d9c;--flame:#ff304d;--ember:#ff6038;--blue:#168bff;--cyan:#34d5ff;--violet:#713bff}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Vazirmatn,Tahoma,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;line-height:1.9;
 display:grid;place-items:center;padding:24px 16px;overflow-x:hidden}
@@ -40,9 +40,12 @@ background:linear-gradient(135deg,var(--flame),var(--violet) 62%,var(--blue));co
 .meta{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .meta span{font-size:11.5px;font-weight:800;color:var(--tx2);padding:5px 11px;border-radius:99px;background:rgba(150,166,200,.09);border:1px solid var(--line)}
 ol{list-style:none;counter-reset:s;display:grid;gap:10px;margin:20px 0 0;text-align:start}
-ol li{counter-increment:s;position:relative;padding:12px 14px 12px 14px;padding-inline-start:52px;border-radius:14px;background:rgba(150,166,200,.06);border:1px solid var(--line);font-size:13px;color:var(--tx2)}
+ol li{counter-increment:s;position:relative;padding:12px 14px;padding-inline-start:52px;border-radius:14px;background:rgba(150,166,200,.06);border:1px solid var(--line);font-size:13px;color:var(--tx2)}
 ol li::before{content:counter(s);position:absolute;inset-inline-start:12px;inset-block-start:11px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:13px;color:#fff;background:linear-gradient(135deg,var(--violet),var(--blue))}
 .note{margin-top:14px;padding:11px 13px;border-radius:13px;font-size:12px;color:#ffd9a8;background:rgba(255,176,32,.10);border:1px solid rgba(255,176,32,.28);text-align:start}
+.mirrors{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.mirrors a{flex:1 1 44%;text-align:center;padding:9px 12px;border-radius:12px;font-size:12px;font-weight:800;color:var(--tx2);background:rgba(150,166,200,.08);border:1px solid var(--line)}
+.mirrors a:hover{color:var(--tx);border-color:var(--cyan)}
 .back{display:inline-block;margin-top:18px;font-size:13px;font-weight:800;color:var(--tx3);text-decoration:underline}
 .back:hover{color:var(--cyan)}
 @media (prefers-reduced-motion:reduce){.flame{animation:none}}
@@ -76,23 +79,28 @@ ol li::before{content:counter(s);position:absolute;inset-inline-start:12px;inset
   <p class="sub">شعله گوشهٔ صفحهٔ ویندوز می‌ماند و کارهای امروزت را نشان می‌دهد.</p>
 
   <div class="card">
-    <a class="btn" id="dl" href="/downloads/TikoWidget.exe" download>
+    <a class="btn" id="dl" href="/downloads/TikoWidget-win.zip" download>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      دانلود برای ویندوز
+      دانلود فایل زیپ
     </a>
-    <div class="meta"><span id="size">۱۸ مگابایت</span><span>ویندوز ۱۰ و ۱۱</span><span>بدون نصب پایتون</span></div>
+    <div class="meta"><span id="size">فایل زیپ</span><span>ویندوز ۱۰ و ۱۱</span><span>بدون نصب پایتون</span></div>
     <ol>
-      <li>فایل را دانلود کن و دوبار کلیک کن.</li>
-      <li>در تیکوچی، روی شعله بزن → «ویجت روی لپ‌تاپ» → کد را کپی کن.</li>
+      <li>زیپ را دانلود کن و «استخراج همه» را بزن.</li>
+      <li>داخل پوشهٔ TikoWidget، فایل TikoWidget.exe را اجرا کن.</li>
+      <li>در تیکوچی روی شعله بزن → «ویجت روی لپ‌تاپ» → کد را کپی کن.</li>
       <li>روی شعلهٔ دسکتاپ راست‌کلیک → تنظیمات اتصال → کد را بچسبان → ذخیره.</li>
     </ol>
-    <p class="note">ویندوز چون برنامه امضا ندارد هشدار می‌دهد: «اطلاعات بیشتر» → «اجرا».</p>
+    <p class="note">پوشه را از حالت فشرده خارج کن و exe را از داخل زیپ اجرا نکن. اگر ویندوز هشدار داد: «اطلاعات بیشتر» → «اجرا».</p>
+    <div class="mirrors">
+      <a href="https://cdn.jsdelivr.net/gh/mahd349/tiko@main/downloads/TikoWidget-win.zip" download>آینهٔ jsDelivr</a>
+      <a href="https://github.com/mahd349/tiko/releases/download/desktop-latest/TikoWidget-win.zip" download>آینهٔ گیت‌هاب</a>
+    </div>
   </div>
 
   <a class="back" href="/">بازگشت به تیکوچی</a>
 </div>
 <script>
-fetch('/downloads/TikoWidget.exe', { method: 'HEAD' }).then(function (r) {
+fetch('/downloads/TikoWidget-win.zip', { method: 'HEAD' }).then(function (r) {
   if (!r.ok) return;
   var n = Number(r.headers.get('content-length') || 0);
   if (!n) return;
