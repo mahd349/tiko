@@ -10,7 +10,7 @@
   var LAST_KEY = 'pd_desktop_last';
   var SIG_KEY = 'pd_desktop_sig';
   var DB = 'tikochi-desktop', STORE = 'handles';
-  var EXE = '/downloads/TikoWidget.exe';
+  var EXE = '/downloads/TikoWidget-win.zip';
 
   var CFG = {
     apiKey: 'AIzaSyCWvWs37fGaX1WvcFMB2vtuB74gQoL3Uq8',
@@ -175,7 +175,7 @@
     var c = code();
     return '' +
       '<a class="btn btn-primary" href="' + EXE + '" download style="width:100%;margin-bottom:12px">' +
-        icon('save', 16) + ' ' + L('دانلود برنامه (ویندوز)', 'Download for Windows') + '</a>' +
+        icon('save', 16) + ' ' + L('دانلود فایل زیپ (ویندوز)', 'Download ZIP (Windows)') + '</a>' +
       (c
         ? '<div class="modal-item" style="display:block">' +
             '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
@@ -184,7 +184,7 @@
             '</div></div>'
         : '<button class="btn btn-ghost" id="tdMake" style="width:100%;margin-bottom:12px">' + L('ساخت کد اتصال', 'Create pairing code') + '</button>') +
       '<ol style="padding-inline-start:18px;list-style:decimal;display:grid;gap:6px;font-size:13px;color:var(--text-2);line-height:1.9;margin:0 0 12px">' +
-        '<li>' + L('فایل را دانلود کن و دوبار کلیک کن.', 'Download the file and double-click it.') + '</li>' +
+        '<li>' + L('زیپ را دانلود و استخراج کن، بعد TikoWidget.exe را اجرا کن.', 'Download and extract the zip, then run TikoWidget.exe.') + '</li>' +
         '<li>' + L('کد بالا را کپی کن.', 'Copy the code above.') + '</li>' +
         '<li>' + L('روی شعله راست‌کلیک → تنظیمات اتصال → کد را بچسبان → ذخیره.', 'Right-click the flame → settings → paste the code → save.') + '</li>' +
       '</ol>' +
