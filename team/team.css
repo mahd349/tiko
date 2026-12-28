@@ -279,3 +279,12 @@ textarea.inp{width:100%;resize:vertical;line-height:1.9;min-height:80px}
 .rb-x{margin-inline-start:8px}
 #ribbonAct{margin-inline-start:auto}
 @media (max-width:860px){.mepill{max-width:130px;font-size:10.5px}}
+.mepill{display:inline-flex;align-items:center;padding:6px 12px;border-radius:99px;font-size:11.5px;font-weight:900;
+  color:var(--tx2);background:var(--s2);border:1px solid var(--line);white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.mepill.super{color:#04121a;background:linear-gradient(135deg,var(--teal2),var(--lime));border-color:transparent}
+.invite{border-color:rgba(34,211,238,.3);background:linear-gradient(150deg,rgba(34,211,238,.10),var(--s1))}
+.pres{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tx3);margin-inline-end:5px;vertical-align:middle}
+.pres.on{background:var(--lime);box-shadow:0 0 0 3px rgba(163,230,53,.2)}
+#ribbonAct{margin-inline-start:auto}
+.rb-x{margin-inline-start:8px}
+@media (max-width:860px){.mepill{max-width:130px;font-size:10.5px}}
