@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""TikoChi Desktop Widget — image-first flame companion."""
-import json, sys, time, math, threading, queue, socket, webbrowser
+"""TikoChi Desktop Widget — image-first flame companion with Windows autostart."""
+import json, sys, os, time, math, threading, queue, socket, webbrowser
 from pathlib import Path
 import tkinter as tk
 
-APP_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+IS_WIN = os.name == "nt"
+FROZEN = getattr(sys, "frozen", False)
+APP_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
 LIB_DIR = Path(r"D:\project\library")
 if LIB_DIR.exists():
     sys.path.insert(0, str(LIB_DIR))
@@ -18,11 +20,15 @@ MAGIC = "#010203"
 ART_BASE = "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents/widgetArt/" % PROJECT
 ART_DIRTY = threading.Event()
 
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "TikoChiWidget"
+
 DEFAULTS = {
     "code": "", "file": "", "x": None, "y": None, "size": 84,
     "anim": True, "remind": True, "time": "20:00",
     "quiet": True, "qfrom": 23, "qto": 7,
-    "snooze_until": 0, "last_reminded": "", "topmost": True
+    "snooze_until": 0, "last_reminded": "", "topmost": True,
+    "autostart": False, "autostart_asked": False
 }
 
 try:
@@ -77,6 +83,61 @@ except OSError:
     sys.exit(0)
 
 
+# ---------------- autostart ----------------
+def autostart_cmd():
+    if FROZEN:
+        return '"%s"' % str(Path(sys.executable).resolve())
+    py = Path(sys.executable)
+    pw = py.with_name("pythonw.exe")
+    exe = pw if pw.exists() else py
+    return '"%s" "%s"' % (str(exe), str(Path(__file__).resolve()))
+
+
+def autostart_active():
+    if not IS_WIN:
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            val, _ = winreg.QueryValueEx(k, RUN_NAME)
+        return bool(val)
+    except Exception:
+        return False
+
+
+def autostart_set(on):
+    if not IS_WIN:
+        return False
+    try:
+        import winreg
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            if on:
+                winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, autostart_cmd())
+            else:
+                try:
+                    winreg.DeleteValue(k, RUN_NAME)
+                except FileNotFoundError:
+                    pass
+        return True
+    except Exception:
+        return False
+
+
+def autostart_sync():
+    """اگر پوشه جابه‌جا شده، مسیر ورودی استارتاپ را اصلاح کن."""
+    if not IS_WIN or not CFG.get("autostart"):
+        return
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ) as k:
+            cur, _ = winreg.QueryValueEx(k, RUN_NAME)
+        if cur != autostart_cmd():
+            autostart_set(True)
+    except Exception:
+        autostart_set(True)
+
+
+# ---------------- data ----------------
 def fs_value(v):
     if "stringValue" in v: return v["stringValue"]
     if "integerValue" in v: return int(v["integerValue"])
@@ -258,6 +319,7 @@ class Widget:
         self.drag = None
         self.img_cache = {}
         self.photo = None
+        self.menu_obj = None
 
         self.cv.bind("<Button-1>", self.down)
         self.cv.bind("<B1-Motion>", self.move)
@@ -265,17 +327,9 @@ class Widget:
         self.cv.bind("<Double-Button-1>", lambda e: webbrowser.open(SITE))
         self.cv.bind("<Button-3>", self.menu)
 
-        m = tk.Menu(self.root, tearoff=0)
-        m.add_command(label=label("باز کردن تیکوچی", "Open TikoChi"), command=lambda: webbrowser.open(SITE))
-        m.add_command(label=label("تنظیمات اتصال", "Connection settings"), command=self.settings)
-        m.add_command(label=label("یک ساعت ساکت شو", "Quiet for 1 hour"), command=lambda: self.snooze(3600))
-        m.add_command(label=label("تا فردا ساکت شو", "Quiet until tomorrow"), command=self.snooze_morning)
-        m.add_separator()
-        m.add_command(label=label("خروج", "Exit"), command=self.quit)
-        self.menu_obj = m
-
         threading.Thread(target=worker, daemon=True).start()
         self.tick()
+        self.root.after(700, self.ask_autostart)
 
     def down(self, e):
         self.drag = (e.x_root, e.y_root, self.root.winfo_x(), self.root.winfo_y())
@@ -291,9 +345,75 @@ class Widget:
         CFG["y"] = self.root.winfo_y()
         save_cfg(CFG)
 
+    def build_menu(self):
+        m = tk.Menu(self.root, tearoff=0)
+        m.add_command(label=label("باز کردن تیکوچی", "Open TikoChi"), command=lambda: webbrowser.open(SITE))
+        m.add_command(label=label("تنظیمات", "Settings"), command=self.settings)
+        auto_on = autostart_active()
+        m.add_command(
+            label=(label("✓ اجرای خودکار با ویندوز", "✓ Start with Windows") if auto_on
+                   else label("اجرای خودکار با ویندوز", "Start with Windows")),
+            command=self.toggle_autostart)
+        m.add_separator()
+        m.add_command(label=label("یک ساعت ساکت شو", "Quiet for 1 hour"), command=lambda: self.snooze(3600))
+        m.add_command(label=label("تا فردا ساکت شو", "Quiet until tomorrow"), command=self.snooze_morning)
+        m.add_separator()
+        m.add_command(label=label("خروج", "Exit"), command=self.quit)
+        return m
+
     def menu(self, e):
+        self.menu_obj = self.build_menu()
         try: self.menu_obj.tk_popup(e.x_root, e.y_root)
         finally: self.menu_obj.grab_release()
+
+    def toggle_autostart(self):
+        want = not autostart_active()
+        ok = autostart_set(want)
+        CFG["autostart"] = bool(want and ok)
+        CFG["autostart_asked"] = True
+        save_cfg(CFG)
+        if ok:
+            self.popup(label("اجرای خودکار روشن شد.", "Autostart enabled.") if want
+                       else label("اجرای خودکار خاموش شد.", "Autostart disabled."), seconds=6000)
+        else:
+            self.popup(label("ویندوز اجازه نداد.", "Windows refused."), seconds=6000)
+
+    def ask_autostart(self):
+        if not IS_WIN or CFG.get("autostart_asked"):
+            return
+        CFG["autostart_asked"] = True
+        save_cfg(CFG)
+        box = tk.Toplevel(self.root)
+        box.overrideredirect(True)
+        box.attributes("-topmost", True)
+        box.configure(bg="#0b1020")
+        w, h = 320, 150
+        box.geometry("%dx%d+%d+%d" % (w, h, max(10, self.root.winfo_x() - 140), max(10, self.root.winfo_y() - 165)))
+        tk.Label(box, text=label("هر بار که ویندوز روشن می‌شود، من هم خودم بیایم؟",
+                                 "Should I start automatically with Windows?"),
+                 bg="#0b1020", fg="#f8fafc", font=("Tahoma", 9),
+                 wraplength=280, justify="center").pack(pady=(16, 6))
+        tk.Label(box, text=label("هر وقت خواستی از راست‌کلیک خاموشش کن.", "You can turn it off from right-click."),
+                 bg="#0b1020", fg="#73809a", font=("Tahoma", 8), wraplength=280).pack()
+        row = tk.Frame(box, bg="#0b1020")
+        row.pack(pady=12)
+
+        def yes():
+            ok = autostart_set(True)
+            CFG["autostart"] = bool(ok)
+            save_cfg(CFG)
+            box.destroy()
+
+        def no():
+            CFG["autostart"] = False
+            save_cfg(CFG)
+            box.destroy()
+
+        tk.Button(row, text=label("بله", "Yes"), command=yes, bg="#8b5cf6", fg="#fff",
+                  relief="flat", width=9, font=("Tahoma", 9)).pack(side="left", padx=5)
+        tk.Button(row, text=label("نه", "No"), command=no, bg="#1b2440", fg="#aab6ce",
+                  relief="flat", width=9, font=("Tahoma", 9)).pack(side="left", padx=5)
+        box.after(25000, no)
 
     def snooze(self, sec):
         CFG["snooze_until"] = int(time.time()) + sec
@@ -316,7 +436,7 @@ class Widget:
         win.title("TikoChi")
         win.configure(bg="#0b1020")
         win.attributes("-topmost", True)
-        win.geometry("340x310")
+        win.geometry("360x372")
         f = ("Tahoma", 9)
         vars_ = {}
         rows = [("code", "کد اتصال", "Pairing code"),
@@ -327,15 +447,24 @@ class Widget:
             tk.Label(win, text=label(fa_t, en_t), bg="#0b1020", fg="#aab6ce", font=f).place(x=14, y=10 + i * 50)
             v = tk.StringVar(value=str(CFG.get(k, "")))
             tk.Entry(win, textvariable=v, bg="#111830", fg="#f8fafc", insertbackground="#f8fafc",
-                     relief="flat", width=42).place(x=14, y=30 + i * 50)
+                     relief="flat", width=44).place(x=14, y=30 + i * 50)
             vars_[k] = v
         anim = tk.BooleanVar(value=bool(CFG.get("anim", True)))
         rem = tk.BooleanVar(value=bool(CFG.get("remind", True)))
         top = tk.BooleanVar(value=bool(CFG.get("topmost", True)))
-        for i, (var, fa_t, en_t) in enumerate([(anim, "انیمیشن", "Motion"), (rem, "یادآوری", "Remind"), (top, "روی صفحه", "On top")]):
+        auto = tk.BooleanVar(value=autostart_active())
+        opts = [(anim, "انیمیشن", "Motion"), (rem, "یادآوری", "Remind"), (top, "روی صفحه", "On top")]
+        for i, (var, fa_t, en_t) in enumerate(opts):
             tk.Checkbutton(win, text=label(fa_t, en_t), variable=var, bg="#0b1020", fg="#f8fafc",
                            selectcolor="#111830", activebackground="#0b1020", activeforeground="#fff",
-                           font=f, relief="flat").place(x=14 + i * 108, y=214)
+                           font=f, relief="flat").place(x=14 + i * 112, y=212)
+        tk.Checkbutton(win, text=label("اجرای خودکار هنگام روشن شدن ویندوز", "Start automatically with Windows"),
+                       variable=auto, bg="#0b1020", fg="#a5f3fc", selectcolor="#111830",
+                       activebackground="#0b1020", activeforeground="#fff",
+                       font=f, relief="flat").place(x=14, y=246)
+        tk.Label(win, text=label("بدون دسترسی ادمین؛ فقط در حساب خودت ثبت می‌شود.",
+                                 "No admin rights; current user only."),
+                 bg="#0b1020", fg="#73809a", font=("Tahoma", 8)).place(x=14, y=274)
 
         def save():
             for k, v in vars_.items(): CFG[k] = v.get().strip()
@@ -344,12 +473,15 @@ class Widget:
             CFG["anim"] = bool(anim.get())
             CFG["remind"] = bool(rem.get())
             CFG["topmost"] = bool(top.get())
+            ok = autostart_set(bool(auto.get()))
+            CFG["autostart"] = bool(auto.get() and ok)
+            CFG["autostart_asked"] = True
             save_cfg(CFG)
             win.destroy()
             self.quit()
             try:
                 import subprocess
-                if getattr(sys, "frozen", False):
+                if FROZEN:
                     subprocess.Popen([sys.executable])
                 else:
                     subprocess.Popen([sys.executable, str(Path(__file__).resolve())])
@@ -357,9 +489,9 @@ class Widget:
                 pass
 
         tk.Button(win, text=label("ذخیره", "Save"), command=save, bg="#8b5cf6", fg="#fff",
-                  relief="flat", width=14, font=f).place(x=14, y=258)
+                  relief="flat", width=14, font=f).place(x=14, y=316)
         tk.Button(win, text=label("بستن", "Close"), command=win.destroy, bg="#1b2440", fg="#aab6ce",
-                  relief="flat", width=10, font=f).place(x=180, y=258)
+                  relief="flat", width=10, font=f).place(x=200, y=316)
 
     def image(self, mood):
         key = (mood, self.size)
@@ -370,8 +502,8 @@ class Widget:
             if p.exists():
                 try:
                     im = tk.PhotoImage(file=str(p))
-                    f = max(1, int(round(im.width() / float(self.size))))
-                    if f > 1: im = im.subsample(f, f)
+                    fac = max(1, int(round(im.width() / float(self.size))))
+                    if fac > 1: im = im.subsample(fac, fac)
                     img = im
                     break
                 except Exception:
@@ -472,6 +604,18 @@ class Widget:
         self.maybe_remind(hour)
         self.root.after(140, self.tick)
 
+    def popup(self, text, seconds=20000):
+        pop = tk.Toplevel(self.root)
+        pop.overrideredirect(True)
+        pop.attributes("-topmost", True)
+        pop.configure(bg="#0b1020")
+        pop.geometry("280x110+%d+%d" % (max(10, self.root.winfo_x() - 100), max(10, self.root.winfo_y() - 120)))
+        tk.Label(pop, text=text, bg="#0b1020", fg="#f8fafc",
+                 font=("Tahoma", 9), wraplength=250, justify="center").pack(pady=(16, 8))
+        tk.Button(pop, text=label("باشه", "OK"), command=pop.destroy, bg="#8b5cf6", fg="#fff",
+                  relief="flat", width=10, font=("Tahoma", 9)).pack()
+        pop.after(seconds, pop.destroy)
+
     def maybe_remind(self, hour):
         if not CFG.get("remind") or not self.data: return
         if int(time.time()) < int(CFG.get("snooze_until") or 0): return
@@ -488,16 +632,7 @@ class Widget:
         CFG["last_reminded"] = today
         save_cfg(CFG)
         fa_t, en_t = message(d, hour)
-        pop = tk.Toplevel(self.root)
-        pop.overrideredirect(True)
-        pop.attributes("-topmost", True)
-        pop.configure(bg="#0b1020")
-        pop.geometry("280x110+%d+%d" % (max(10, self.root.winfo_x() - 100), max(10, self.root.winfo_y() - 120)))
-        tk.Label(pop, text=label(fa_t, en_t), bg="#0b1020", fg="#f8fafc",
-                 font=("Tahoma", 9), wraplength=250, justify="center").pack(pady=(16, 8))
-        tk.Button(pop, text=label("باشه", "OK"), command=pop.destroy, bg="#8b5cf6", fg="#fff",
-                  relief="flat", width=10, font=("Tahoma", 9)).pack()
-        pop.after(20000, pop.destroy)
+        self.popup(label(fa_t, en_t))
 
     def run(self):
         self.root.mainloop()
@@ -509,4 +644,5 @@ if __name__ == "__main__":
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
         pass
+    autostart_sync()
     Widget().run()
