@@ -96,6 +96,9 @@ service cloud.firestore {
         && request.resource.data.ct.size() < 900000;
       allow delete: if false;
     }
+    match /adminSecurity/{docId} {
+      allow read, write: if isAdmin();
+    }
 
     match /{document=**} {
       allow read, write: if false;
