@@ -184,6 +184,7 @@ self.addEventListener("fetch", function (event) {
 
   const url = new URL(req.url);
   if (!url.protocol.startsWith("http")) return;
+    if (url.origin === self.location.origin && url.pathname.indexOf("/admin") === 0) return;
 
   const sameOrigin = url.origin === self.location.origin;
 
