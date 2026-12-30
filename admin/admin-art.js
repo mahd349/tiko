@@ -1,36 +1,28 @@
 /* ================================================================
    TIKOCHI — ADMIN ART
-   فقط پس از ساخته‌شدن پنل مدیر فعال می‌شود.
+   فقط پس از باز شدن قفل پنل فعال می‌شود.
 ================================================================ */
 (function () {
   'use strict';
 
-  var ADMINS = ['hello.routine@outlook.com', 'mahdimoslem349@gmail.com'];
-  var CFG = {
-    apiKey: 'AIzaSyCWvWs37fGaX1WvcFMB2vtuB74gQoL3Uq8',
-    authDomain: 'tiko-76324.firebaseapp.com',
-    projectId: 'tiko-76324',
-    storageBucket: 'tiko-76324.firebasestorage.app',
-    messagingSenderId: '479329809396',
-    appId: '1:479329809396:web:f116826b130704d79bbfa1'
-  };
   var SLOTS = [
     ['calm', 'آرام'], ['excited', 'هیجان‌زده'], ['worried', 'نگران'],
     ['sleepy', 'خواب‌آلود'], ['proud', 'مفتخر'], ['frozen', 'یخ‌زده'], ['flame', 'عمومی']
   ];
   var MAX = 512 * 1024;
-  var db = null, allowed = false, published = {}, mounted = false, bound = false;
+  var published = {}, mounted = false, bound = false;
 
   function el(id) { return document.getElementById(id); }
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   function fa(n) { return String(n).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); }
   function kb(n) { return fa((Number(n || 0) / 1024).toFixed(0)) + ' کیلوبایت'; }
+  function slotName(k) { for (var i = 0; i < SLOTS.length; i++) if (SLOTS[i][0] === k) return SLOTS[i][1]; return k; }
   function toast(m, k) {
     var t = el('toast'); if (!t) return;
     t.textContent = m; t.className = 'toast show ' + (k || '');
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.className = 'toast ' + (k || ''); }, 3200);
   }
-  function slotName(k) { for (var i = 0; i < SLOTS.length; i++) if (SLOTS[i][0] === k) return SLOTS[i][1]; return k; }
+  function store() { return window.TikoAdmin && window.TikoAdmin.unlocked() ? window.TikoAdmin.db() : null; }
   function bufToB64(buf) {
     var b = new Uint8Array(buf), s = '', step = 0x8000;
     for (var i = 0; i < b.length; i += step) s += String.fromCharCode.apply(null, b.subarray(i, i + step));
@@ -47,7 +39,6 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
   }
-
   function eyes(mood) {
     var w = 'fill="#ffffff"';
     if (mood === 'sleepy') return '<path d="M38 49 L46 47.5 L45 50.5 L38.5 51 Z" ' + w + '/><path d="M58 49 L50 47.5 L51 50.5 L57.5 51 Z" ' + w + '/>';
@@ -101,35 +92,18 @@
       img.src = svgURL(mood);
     });
   }
-
-  function store() {
-    if (db) return db;
-    if (!window.firebase) return null;
-    try {
-      if (!firebase.apps.length) firebase.initializeApp(CFG);
-      db = firebase.firestore();
-      return db;
-    } catch (e) { return null; }
-  }
   function publish(slot, blob, name) {
     var d = store();
-    if (!d) { toast('اتصال به دیتابیس برقرار نشد.', 'bad'); return Promise.resolve(false); }
+    if (!d) { toast('پنل قفل است.', 'bad'); return Promise.resolve(false); }
     if (blob.size > MAX) { toast('حجم عکس باید کمتر از ۵۱۲ کیلوبایت باشد.', 'bad'); return Promise.resolve(false); }
     return blob.arrayBuffer().then(function (buf) {
       var now = Date.now(), patch = { moods: {} };
       patch.moods[slot] = { updatedAt: now, size: blob.size };
       return d.collection('widgetArt').doc(slot).set({
         data: bufToB64(buf), mime: 'image/png', name: name || (slot + '.png'), size: blob.size, updatedAt: now
-      }).then(function () {
-        return d.collection('widgetArt').doc('index').set(patch, { merge: true });
-      }).then(function () {
-        toast('تصویر «' + slotName(slot) + '» منتشر شد.', 'ok');
-        return load();
-      });
-    }).catch(function () {
-      toast('ذخیره ناموفق بود؛ دسترسی مدیر یا حجم فایل را بررسی کن.', 'bad');
-      return false;
-    });
+      }).then(function () { return d.collection('widgetArt').doc('index').set(patch, { merge: true }); })
+        .then(function () { toast('تصویر «' + slotName(slot) + '» منتشر شد.', 'ok'); return load(); });
+    }).catch(function () { toast('ذخیره ناموفق بود.', 'bad'); return false; });
   }
   function remove(slot) {
     var d = store(); if (!d) return;
@@ -149,10 +123,9 @@
       render();
     }).catch(function () { published = {}; render(); });
   }
-
   function render() {
     var root = el('artRoot');
-    if (!root || !allowed) return;
+    if (!root || !store()) return;
     var built = SLOTS.map(function (s) {
       return '<div class="art-card"><img alt="' + esc(s[1]) + '" src="' + svgURL(s[0]) + '">' +
         '<div class="art-name">' + esc(s[1]) + ' — ' + esc(s[0]) + '.png</div>' +
@@ -179,7 +152,6 @@
       '<div class="art-grid">' + built + '</div></article>' +
       '<article class="card"><div class="card-head"><h2>منتشرشده‌ها</h2><span class="hint">' + fa(Object.keys(published).length) + ' تصویر</span></div>' +
       (live ? '<div class="art-grid">' + live + '</div>' : '<div class="empty">هنوز تصویری منتشر نشده.</div>') + '</article>';
-
     el('artRefresh').addEventListener('click', function () { load(); });
     el('artSend').addEventListener('click', function () {
       var slot = el('artSlot').value;
@@ -211,33 +183,15 @@
     }
     mounted = true;
   }
-
   function tryMount() {
-    if (!allowed) return;
     var root = el('artRoot');
-    if (!root) { mounted = false; return; }
+    if (!root || !store()) { mounted = false; return; }
     if (mounted && root.querySelector('#artRefresh')) return;
     mounted = false;
-    store();
     load();
   }
-
-  function boot() {
-    if (!window.firebase) { setTimeout(boot, 800); return; }
-    try {
-      if (!firebase.apps.length) firebase.initializeApp(CFG);
-      firebase.auth().onAuthStateChanged(function (u) {
-        allowed = !!(u && !u.isAnonymous && u.email && ADMINS.indexOf(u.email.toLowerCase()) !== -1);
-        if (!allowed) { mounted = false; return; }
-        tryMount();
-      });
-    } catch (e) { setTimeout(boot, 1200); return; }
-    window.addEventListener('tiko:admin-ready', tryMount);
-    window.addEventListener('tiko:admin-art-open', tryMount);
-    window.addEventListener('tiko:admin-closed', function () { mounted = false; });
-    setInterval(tryMount, 1200);
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
-  else boot();
+  window.addEventListener('tiko:admin-ready', tryMount);
+  window.addEventListener('tiko:admin-art-open', tryMount);
+  window.addEventListener('tiko:admin-closed', function () { mounted = false; });
+  setInterval(tryMount, 1500);
 })();
